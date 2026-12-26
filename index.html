@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Stammbaum zeichnen</title>
+<meta name="claude:search" content="Interaktives Werkzeug zum Zeichnen von Stammbäumen (family tree maker, Ahnentafel, Genealogie). Man legt Personen an, verbindet Eltern, Partner, Kinder und Geschwister, und der Baum ordnet sich selbst. Mit Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig, Bildexport und GEDCOM-Import. Weiße Personenkarten auf blattgrünem Grund.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;
+--ground:light-dark(#cfe4ad,#10261a);--band:light-dark(#c1da9b,#152f20);--line:light-dark(#275437,#8fbd7d);
+--card:light-dark(#ffffff,#234332);--ink:light-dark(#14291c,#f0f6e9);--soft:light-dark(#4d6353,#b4c9b3);
+--bar:light-dark(#17452f,#0a1a11);--barink:#f4fae9;--barfield:light-dark(#0f3423,#183424);
+--red:light-dark(#c4203f,#ff7288);--redink:light-dark(#ffffff,#2a060d);--panel:light-dark(#ffffff,#172f22);--edge:light-dark(#c3d2bd,#3c5a48);--field:light-dark(#f5f9ef,#10241a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 "Alegreya Sans","Trebuchet MS",sans-serif;font-variant-numeric:lining-nums;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--field)}
+textarea{min-height:84px;resize:vertical;display:block}
+button{min-height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:6px;background:none;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:var(--redink)}
+button:hover:not(:disabled){filter:brightness(1.08)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+header{background:var(--bar);color:var(--barink);display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;align-items:center;position:relative;z-index:5}
+header input,header select{background:var(--barfield);border-color:transparent;color:var(--barink)}
+header option{background:#17452f;color:#fff}
+header input::placeholder{color:#bcd3bb}
+header button{border-color:transparent;background:var(--barfield)}
+header :focus-visible{outline-color:#ffb3c0}
+#title{flex:1 1 220px;font-size:24px;font-weight:800;background:none;padding-left:0;text-overflow:ellipsis}
+#title:hover{background:var(--barfield)}
+.find{position:relative;flex:0 1 190px}
+.pop{position:absolute;top:calc(100% + 6px);right:0;min-width:100%;width:max-content;max-width:min(320px,90vw);max-height:60vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:6px;box-shadow:0 10px 30px #0005;z-index:9}
+.pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font-weight:500}
+.pop button:hover,.pop button:focus-visible{background:var(--field)}
+.pop p{padding:8px 14px;color:var(--soft)}
+#mode{flex:0 1 170px;width:auto}
+.icon{width:44px;padding:0;display:grid;place-items:center}
+.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#note{background:var(--red);color:var(--redink);padding:6px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-weight:500}
+#note button{border-color:currentColor;min-height:44px}
+main{flex:1;display:flex;min-height:0;position:relative}
+#stage{flex:1;position:relative;overflow:hidden}
+#svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#svg.drag{cursor:grabbing}
+#svg.ghost{opacity:.3;pointer-events:none}
+.p,.add{cursor:pointer}.p:focus{outline:none}.p:focus-visible .c{stroke:var(--red);stroke-width:3}
+.p:hover .c{stroke:var(--line);stroke-width:2.5}
+.zoom{position:absolute;left:16px;bottom:16px;display:flex;gap:6px}
+.zoom button{background:var(--panel)}
+#state{position:absolute;right:16px;top:12px;font-size:14px;color:var(--ink);background:var(--ground);padding:2px 8px;border-radius:6px;display:flex;gap:8px;align-items:center}
+#aside{width:350px;flex:none;background:var(--panel);overflow:auto;padding:16px;border-left:1px solid var(--edge)}
+#aside h2{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
+.top{display:flex;gap:8px;justify-content:space-between;align-items:start;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--soft);font-weight:500}
+label>input,label>select,label>textarea{margin-top:3px;color:var(--ink);font-size:16px;font-weight:400}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.w{grid-column:1/-1}
+label.tick{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}
+.tick input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
+#aside h3{font-size:18px;margin:20px 0 6px}
+.rel{display:flex;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--edge)}
+.rel .n{flex:1;text-align:left;border:0;padding:0;overflow-wrap:anywhere}
+.rel small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.rel select{width:132px;font-size:16px}
+.rel .icon{border:0}
+.warn{color:var(--red);font-weight:500;margin-top:10px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+#start{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;padding:16px}
+#start form{background:var(--panel);border-radius:10px;padding:clamp(18px,4vw,32px);width:min(460px,100%);box-shadow:0 14px 50px #0b2a1840}
+#start h1{font-size:34px;line-height:1.05;margin-bottom:8px}
+#start p{margin-bottom:16px;color:var(--soft)}
+dialog{border:0;border-radius:10px;background:var(--panel);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:#06170db0}
+dialog h2{font-size:24px;line-height:1.1;margin-bottom:14px}
+#toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);z-index:8}
+@media(max-width:760px){
+main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top:1px solid var(--edge)}
+#title{flex-basis:100%;font-size:22px}.find{flex:1 1 120px}#mode{flex:1 1 110px}header{gap:6px;padding:6px 16px 10px}}
+</style></head><body>
+<header>
+<input id="title" aria-label="Name des Stammbaums" placeholder="Unser Stammbaum" maxlength="80">
+<div class="find"><input id="q" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"><div id="hits" class="pop" hidden></div></div>
+<select id="mode" aria-label="Ansicht"><option value="all">Alle Personen</option><option value="up">Nur Vorfahren</option><option value="down">Nur Nachkommen</option></select>
+<button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
+<button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
+<div style="position:relative"><button id="file" aria-haspopup="true" aria-expanded="false">Datei</button><div id="menu" class="pop" hidden>
+<button data-f="png">Als Bild speichern (PNG)</button><button data-f="svg">Als Vektorgrafik speichern (SVG)</button><button data-f="json">Sicherung speichern (JSON)</button><button data-f="ged">GEDCOM speichern (als .txt)</button><button data-f="import">Datei importieren (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear">Alle Personen löschen</button></div></div>
+<button id="new" class="main">Person anlegen</button>
+</header>
+<div id="note" hidden><span>Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.</span><button id="leave">Zum eigenen Stammbaum</button></div>
+<main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
+<div id="state" role="status"></div>
+<div class="zoom"><button class="icon" id="zi" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon" id="zo" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="fit">Einpassen</button></div>
+<div id="start" hidden><form id="first"><h1>Mit wem beginnt der Stammbaum?</h1><p>Am besten mit dir. Eltern, Partner und Kinder kommen danach mit einem Klick dazu.</p>
+<div class="g"><label>Vorname<input id="s-first" autocomplete="off"></label><label>Nachname<input id="s-last" autocomplete="off"></label><label class="w">Geburtsdatum oder Jahr<input id="s-born" autocomplete="off" placeholder="z. B. 14.3.1986"></label></div>
+<div class="foot"><button class="main">Stammbaum beginnen</button><button type="button" data-f="demo">Beispiel ansehen</button><button type="button" data-f="import">Datei importieren</button></div></form></div>
+<div id="toast" role="status" hidden></div></div>
+<aside id="aside" aria-label="Person bearbeiten" hidden></aside></main>
+<dialog id="dlg"></dialog><input type="file" id="up" accept=".json,.ged,.gedcom,.txt" hidden>
+<script src="layout.js"></script><script src="app.js"></script>
+</body></html>
