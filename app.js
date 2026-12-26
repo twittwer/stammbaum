@@ -9,6 +9,7 @@ const TYPES = {married: 'verheiratet', partner: 'Partnerschaft', divorced: 'gesc
 let own = {}, demo = null, server = {}, ready = false, readonly = false, db = null, downloads = null;
 const pending = new Map(), flying = new Set();
 let past = [], future = [], sel = null, root = null, mode = 'all', L = null, view = {x: 0, y: 0, k: 1}, fitted = false;
+let kin = null; // null: aus, sonst Liste mit 0 bis 2 gewählten Personen
 const docs = () => demo || own;
 const canEdit = () => !!demo || (ready && !readonly);
 const same = (a, b) => { const s = o => o ? JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])) : ''; return s(a) === s(b); };
@@ -110,7 +111,10 @@ function elbow(x0, y0, x1, y1, yb) {
   const r = Math.min(9, Math.abs(d) / 2, Math.abs(yb - y0), Math.abs(y1 - yb)), s = Math.sign(d);
   return `M${x0} ${y0}V${yb - r}Q${x0} ${yb} ${x0 + s * r} ${yb}H${x1 - s * r}Q${x1} ${yb} ${x1} ${yb + r}V${y1}`;
 }
+const G = () => ({parents, kids: kidMap(), unions: unions().map(([, u]) => u), sex: i => P(i)?.sex});
+const way = () => kin?.length === 2 ? KIN.kinship(kin[0], kin[1], G()) : null;
 function drawing(C, live) {
+  const trail = live && way()?.path || [], onWay = (a, b) => trail.some((i, n) => (i === a && trail[n + 1] === b) || (i === b && trail[n + 1] === a));
   const {w: W, h: H} = CARD, U = Object.fromEntries(unions().map(([, u]) => [ukey(u.a, u.b), u.type])), o = [];
   const names = [...new Set(people().map(i => (P(i).maiden || P(i).last || '').trim().toLowerCase()))].filter(Boolean).sort();
   L.top.forEach((y, g) => { if (g % 2 === 0) o.push(`<rect x="${live ? -50000 : -40}" y="${y - 28}" width="${live ? 100000 : L.width + 80}" height="${(L.top[g + 1] ?? y + H + 56) - y}" fill="${C.band}"/>`); });
@@ -124,8 +128,14 @@ function drawing(C, live) {
     const x0 = f.adj || f.parents.length < 2 ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2;
     for (const k of f.kids) path(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus), P(k).adopted ? 'stroke-dasharray="2 7"' : '');
   }
+  // Weg zwischen zwei Personen über die übrigen Linien legen
+  if (trail.length) { const line = d => o.push(`<path d="${d}" fill="none" stroke="${C.red}" stroke-width="5" stroke-linecap="round"/>`), H2 = H / 2;
+    for (const f of L.fams) { const [a, b] = f.parents, x0 = f.adj || !b ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2, y0 = f.adj ? L.pos[a].y + H2 : b ? f.bus : L.pos[a].y + H;
+      const leg = p => { const n = f.parents.indexOf(p); if (f.adj) line(`M${L.pos[p].x} ${y0}H${x0}`); else if (b) line(`M${f.legs[n]} ${L.pos[p].y + H}V${f.bus}H${x0}`); };
+      if (b && onWay(a, b)) { leg(a); leg(b); }
+      for (const k of f.kids) for (const p of f.parents) if (onWay(k, p)) { line(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus)); leg(p); } } }
   for (const i of L.ids) {
-    const p = P(i), {x, y} = L.pos[i], on = live && i === sel, n = names.indexOf((p.maiden || p.last || '').trim().toLowerCase());
+    const p = P(i), {x, y} = L.pos[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i)), n = names.indexOf((p.maiden || p.last || '').trim().toLowerCase());
     const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -W / 2 + 60, tw = W - 70;
     const sur = [p.last, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden].filter(Boolean).join(' '), l = life(p);
     const rows = [[p.first || (sur ? '' : 'Ohne Namen'), 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
@@ -142,6 +152,7 @@ function drawing(C, live) {
 }
 const cam = () => $('cam')?.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
 function render() {
+  if (kin) { kin = kin.filter(P); const w = way(); if (w && mode !== 'all') { const s = new Set(shown()); if (w.path.some(i => !s.has(i))) mode = 'all'; } }
   const old = sel && L?.pos[sel], real = people().length, foc = document.activeElement?.dataset?.id;
   if (sel && !P(sel)) { sel = null; }
   if (mode !== 'all' && !P(root)) { mode = 'all'; }
@@ -156,7 +167,7 @@ function render() {
     if (foc) [...svg.querySelectorAll('.p')].find(e => e.dataset.id === foc)?.focus({preventScroll: true}); }
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('new').disabled = !canEdit();
   const t = docs()['meta/tree']?.title || ''; if (document.activeElement !== $('title')) $('title').value = t; $('title').readOnly = !canEdit();
-  $('mode').value = mode; const who = P(root) && mode !== 'all' ? ' von ' + (P(root).first || name(root)) : '';
+  kinBox(); $('mode').value = mode; const who = P(root) && mode !== 'all' ? ' von ' + (P(root).first || name(root)) : '';
   $('mode').options[1].text = 'Vorfahren' + (mode === 'up' ? who : ''); $('mode').options[2].text = 'Nachkommen' + (mode === 'down' ? who : '');
   status();
 }
@@ -166,7 +177,26 @@ function show(id) { // Karte ins Bild holen
   const p = L?.pos[id]; if (!p) return; const r = svg.getBoundingClientRect(); if (view.k < .55) zoom(.8 / view.k);
   const x = view.x + p.x * view.k, y = view.y + (p.y + CARD.h / 2) * view.k, mx = CARD.w / 2 * view.k + 20, my = CARD.h / 2 * view.k + 20;
   if (x < mx || x > r.width - mx) view.x += r.width / 2 - x; if (y < my || y > r.height - my) view.y += r.height / 2 - y; cam(); }
-function select(id) { flush(); sel = id; if (id && !L?.pos[id] && P(id)) mode = 'all'; render(); panel(); if (id) show(id); }
+// ---- Verwandtschaft zweier Personen ----
+function kinBox() {
+  const e = $('kin'); e.hidden = !kin; $('rel').setAttribute('aria-pressed', !!kin); $('rel').disabled = !kin && people().length < 2; $('state').style.visibility = kin ? 'hidden' : ''; if (!kin) return;
+  const [a, b] = kin; let h;
+  if (!a) h = '<b>Erste Person anklicken</b><p>Danach die zweite, dann erscheint hier ihre Verwandtschaft.</p>';
+  else if (!b) h = `<b>${esc(name(a))} und …</b><p>Jetzt die zweite Person anklicken.</p>`;
+  else { const g = G(), w = KIN.kinship(a, b, g), v = KIN.kinship(b, a, g);
+    if (!w) h = `<b>${esc(name(a))} und ${esc(name(b))} sind nicht verbunden</b><p>Im Stammbaum gibt es keinen Weg zwischen ihnen.</p>`;
+    else { const say = (r, x, y) => `<b>${esc(name(x))} ist ${esc(r.terms.join(' und zugleich '))} von ${esc(name(y))}</b>`, steps = w.path.slice(1).map((i, n) => `${KIN.direct(w.path[n], i, g)} ${P(i).first || name(i)}`), notes = [];
+      if (w.path.some((i, n) => n && ((P(i).adopted && parents(i).includes(w.path[n - 1])) || (P(w.path[n - 1]).adopted && parents(w.path[n - 1]).includes(i))))) notes.push('Der Weg führt über eine Adoption oder Pflege.');
+      if (w.kind !== 'partner' && w.path.some((i, n) => n && !parents(i).includes(w.path[n - 1]) && !parents(w.path[n - 1]).includes(i) && docs()[ukey(i, w.path[n - 1])]?.type === 'divorced')) notes.push('Der Weg führt über eine geschiedene Ehe.');
+      h = (w.terms.length ? say(w, b, a) + say(v, a, b) : `<b>${esc(name(a))} und ${esc(name(b))} sind nur entfernt über Partnerschaften verbunden</b>`) + (steps.length > 1 ? `<p>Von ${esc(P(a).first || name(a))} aus: ${esc(steps.join(', '))}</p>` : '') + notes.map(n => `<p>${n}</p>`).join(''); } }
+  e.innerHTML = `<div>${h}</div><button class="icon" id="kin-x" aria-label="Verwandtschaft beenden">${X}</button>`;
+}
+function setKin(l) { flush(); kin = l; if (kin) sel = null; render(); if (kin?.[0]) show(kin.at(-1)); }
+function pickKin(id) { if (!id || !P(id)) return; setKin(kin.length === 1 && kin[0] !== id ? [kin[0], id] : [id]); }
+$('kin').onclick = e => { if (e.target.closest('#kin-x')) setKin(null); };
+$('rel').onclick = () => setKin(kin ? null : sel ? [sel] : []);
+
+function select(id) { if (kin) return pickKin(id); flush(); sel = id; if (id && !L?.pos[id] && P(id)) mode = 'all'; render(); panel(); if (id) show(id); }
 
 // ---- Seitenleiste ----
 let timer = 0;
@@ -191,15 +221,15 @@ ${ps.length ? `<label class="tick w"><input type="checkbox" id="f-adopted" ${p.a
 ${ps.length ? '<h3>Eltern</h3>' + ps.map(i => row(i, '', '', 'parent')).join('') : ''}
 ${mates(sel).length ? '<h3>Partner</h3>' + mates(sel).map(i => { const u = docs()[ukey(sel, i)]; return row(i, '', `<select data-union="${esc(i)}" aria-label="Beziehung zu ${esc(name(i))}" ${ro}>${u ? '' : '<option value="">gemeinsames Kind</option>'}${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${u?.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'partner').replace(/<button class="icon"[^]*$/, m => u ? m : '</div>'); }).join('') : ''}
 ${kids(sel).length ? '<h3>Kinder</h3>' + kids(sel).map(i => { const o = parents(i).find(q => q !== sel); return row(i, [life(P(i)), o && 'mit ' + (P(o).first || name(o))].filter(Boolean).join(', '), '', 'child'); }).join('') : ''}
-${sib.length ? '<h3>Geschwister</h3>' + sib.map(i => row(i, parents(i).length === ps.length && parents(i).every(q => ps.includes(q)) ? '' : 'Halbgeschwister', '', '').replace(/<button class="icon"[^]*$/, '</div>')).join('') : ''}
-<div class="foot"><button data-mode="up">Vorfahren zeigen</button><button data-mode="down">Nachkommen zeigen</button>${ed ? '<button id="del">Person löschen</button>' : ''}</div>`;
+${sib.length ? '<h3>Geschwister</h3>' + sib.map(i => row(i, KIN.isHalf(sel, i, {parents}) ? 'Halbgeschwister' : '', '', '').replace(/<button class="icon"[^]*$/, '</div>')).join('') : ''}
+<div class="foot"><button data-mode="up">Vorfahren zeigen</button><button data-mode="down">Nachkommen zeigen</button><button data-kin>Verwandtschaft zu …</button>${ed ? '<button id="del">Person löschen</button>' : ''}</div>`;
   aside.scrollTop = top; warn(sel); if (was) requestAnimationFrame(() => sel && show(sel));
 }
 aside.addEventListener('input', e => { if (e.target.id?.startsWith('f-')) { clearTimeout(timer); timer = setTimeout(flush, 500); } });
 aside.addEventListener('change', e => { const u = e.target.dataset.union; if (u) { if (e.target.value) { commit({[ukey(sel, u)]: {a: sel, b: u, type: e.target.value}}); panel(); } } else flush(); });
 aside.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; flush();
   if (b.id === 'close') select(null); else if (b.id === 'del') { const n = name(sel); drop(sel); toast(`${n} gelöscht. Mit „Rückgängig“ zurückholen.`); }
-  else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) { root = sel; mode = d.mode; render(); fit(); }
+  else if ('kin' in d) setKin([sel]); else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) { root = sel; mode = d.mode; render(); fit(); }
   else if (d.cut) { const o = d.id, un = (k, p) => ({['people/' + k]: {...P(k), parents: parents(k).filter(q => q !== p)}});
     commit(d.cut === 'parent' ? un(sel, o) : d.cut === 'child' ? un(o, sel) : {[ukey(sel, o)]: null}); panel(); } });
 function drop(id) { const c = {['people/' + id]: null}; for (const k of kids(id)) c['people/' + k] = {...P(k), parents: parents(k).filter(p => p !== id)}; for (const [k, u] of unions()) if (u.a === id || u.b === id) c[k] = null; commit(c); panel(); }
@@ -313,13 +343,13 @@ function sample() {
   for (const u of ['a b', 'c d', 'e f', 'g h', 'i j divorced', 'o q', 'r s', 'l t', 'm w']) { const [a, b, t] = u.split(' '); d[ukey(a, b)] = {a, b, type: t || 'married'}; }
   return d;
 }
-function setDemo(on) { flush(); demo = on ? sample() : null; past = []; future = []; sel = null; mode = 'all'; fitted = false; L = null; if (!on) svg.innerHTML = ''; render(); panel(); }
+function setDemo(on) { flush(); kin = null; demo = on ? sample() : null; past = []; future = []; sel = null; mode = 'all'; fitted = false; L = null; if (!on) svg.innerHTML = ''; render(); panel(); }
 
 // ---- Bedienung ----
-$('undo').onclick = undo; $('redo').onclick = redo; $('zi').onclick = () => zoom(1.25); $('zo').onclick = () => zoom(.8); $('fit').onclick = fit; $('leave').onclick = () => setDemo(false); $('new').onclick = () => { flush(); ask('solo'); };
+$('undo').onclick = undo; $('redo').onclick = redo; $('zi').onclick = () => zoom(1.25); $('zo').onclick = () => zoom(.8); $('fit').onclick = fit; $('leave').onclick = () => setDemo(false); $('new').onclick = () => { if (kin) setKin(null); flush(); ask('solo'); };
 $('title').onchange = e => commit({'meta/tree': {title: e.target.value.trim()}}); $('title').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('mode').onchange = e => { mode = e.target.value; if (mode !== 'all') { root = sel || (P(root) ? root : L?.ids[mode === 'up' ? L.ids.length - 1 : 0]); } render(); fit(); };
-$('first').onsubmit = e => { e.preventDefault(); const n = clean({first: $('s-first').value, last: $('s-last').value, born: $('s-born').value}); if (!n.first && !n.last) { $('s-first').focus(); return toast('Bitte mindestens einen Namen eintragen.'); } const id = uid(); n.parents = []; commit({['people/' + id]: n}); e.target.reset(); select(id); };
+$('first').onsubmit = e => { e.preventDefault(); const n = clean({first: $('s-first').value, last: $('s-last').value, born: $('s-born').value}); if (!n.first && !n.last) { $('s-first').focus(); return toast('Bitte mindestens einen Namen eintragen.'); } const id = uid(); kin = null; n.parents = []; commit({['people/' + id]: n}); e.target.reset(); select(id); };
 const menu = on => { $('menu').hidden = !on; $('file').setAttribute('aria-expanded', on); };
 $('file').onclick = () => menu($('menu').hidden);
 document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#file')) menu(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; flush();
@@ -330,7 +360,7 @@ $('q').oninput = $('q').onfocus = () => { const q = $('q').value.trim().toLowerC
   h.innerHTML = r.map(i => `<button data-hit="${esc(i)}">${esc([name(i), life(P(i))].filter(Boolean).join('  '))}</button>`).join('') || '<p>Niemand gefunden</p>'; };
 $('q').onkeydown = e => { if (e.key === 'Enter') $('hits').querySelector('button')?.click(); };
 $('hits').onclick = e => { const i = e.target.closest('button')?.dataset.hit; if (i) { $('hits').hidden = true; $('q').value = ''; select(i); } };
-document.addEventListener('keydown', e => { if (dlg.open) return; if (e.key === 'Escape') { if (!$('menu').hidden || !$('hits').hidden) { menu(false); $('hits').hidden = true; } else if (sel) select(null); }
+document.addEventListener('keydown', e => { if (dlg.open) return; if (e.key === 'Escape') { if (!$('menu').hidden || !$('hits').hidden) { menu(false); $('hits').hidden = true; } else if (kin) setKin(null); else if (sel) select(null); }
   if ((e.ctrlKey || e.metaKey) && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } } });
 svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const i = e.target.dataset?.id; if (i) { e.preventDefault(); select(i); } } });
 const pts = new Map(); let moved = 0, hit = null;
@@ -346,8 +376,8 @@ let size = 0; const ro = new ResizeObserver(() => { const w = svg.clientWidth; i
 document.fonts?.ready.then(() => { if (L) render(); });
 
 const hot = window.claude?.hot;
-hot?.snapshot(() => { flush(); return {sel, root, mode, demo, view, past: past.slice(-30), future: future.slice(-30), ask: asked && {...asked, v: vals()}, s: ['s-first', 's-last', 's-born'].map(i => $(i).value)}; });
-const go = d => { if (d?.view) { ({sel = null, root = null, mode = 'all', demo = null, view, past = [], future = []} = d); fitted = !!sel; d.s?.forEach((v, i) => { $(['s-first', 's-last', 's-born'][i]).value = v; }); if (demo) { render(); panel(); } }
+hot?.snapshot(() => { flush(); return {sel, kin, root, mode, demo, view, past: past.slice(-30), future: future.slice(-30), ask: asked && {...asked, v: vals()}, s: ['s-first', 's-last', 's-born'].map(i => $(i).value)}; });
+const go = d => { if (d?.view) { ({sel = null, kin = null, root = null, mode = 'all', demo = null, view, past = [], future = []} = d); fitted = !!sel; d.s?.forEach((v, i) => { $(['s-first', 's-last', 's-born'][i]).value = v; }); if (demo) { render(); panel(); } }
   const keep = d?.sel; boot().then(() => { if (!d?.ask && !keep) return; let n = 0; const t = setInterval(() => { if (canEdit() || ++n > 100) { clearInterval(t); if (keep && P(keep) && !sel) select(keep); if (d.ask && canEdit()) { sel = d.ask.base; ask(d.ask.kind, d.ask.v); } } }, 100); }); };
 if (hot?.ready) hot.ready(go); else go(hot?.data);
 }

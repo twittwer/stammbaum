@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Stammbaum zeichnen</title>
-<meta name="claude:search" content="Interaktives Werkzeug zum Zeichnen von Stammbäumen (family tree maker, Ahnentafel, Genealogie). Man legt Personen an, verbindet Eltern, Partner, Kinder und Geschwister, und der Baum ordnet sich selbst. Mit Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig, Bildexport und GEDCOM-Import. Weiße Personenkarten auf blattgrünem Grund.">
+<meta name="claude:search" content="Interaktives Werkzeug zum Zeichnen von Stammbäumen (family tree maker, Ahnentafel, Genealogie). Man legt Personen an, verbindet Eltern, Partner, Kinder und Geschwister, und der Baum ordnet sich selbst. Zwei angeklickte Personen zeigen ihre Verwandtschaftsbezeichnung. Mit Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig, Bildexport und GEDCOM-Import. Weiße Personenkarten auf blattgrünem Grund.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
@@ -77,6 +77,11 @@ dialog{border:0;border-radius:10px;background:var(--panel);color:var(--ink);padd
 dialog::backdrop{background:#06170db0}
 dialog h2{font-size:24px;line-height:1.1;margin-bottom:14px}
 #toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);z-index:8}
+header button[aria-pressed=true]{background:var(--barink);color:#14291c}
+#kin{position:absolute;left:16px;right:16px;top:16px;margin:auto;width:fit-content;max-width:min(620px,calc(100% - 32px));max-height:60%;overflow:auto;background:var(--panel);border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px #0b2a1850;z-index:4;display:flex;gap:14px;align-items:start}
+#kin b{display:block;font-size:20px;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+#kin p{color:var(--soft);margin-top:6px;overflow-wrap:anywhere}
+#kin .icon{flex:none}
 @media(max-width:760px){
 main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top:1px solid var(--edge)}
 #title{flex-basis:100%;font-size:22px}.find{flex:1 1 120px}#mode{flex:1 1 110px}header{gap:6px;padding:6px 16px 10px}}
@@ -89,11 +94,13 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
 <div style="position:relative"><button id="file" aria-haspopup="true" aria-expanded="false">Datei</button><div id="menu" class="pop" hidden>
 <button data-f="png">Als Bild speichern (PNG)</button><button data-f="svg">Als Vektorgrafik speichern (SVG)</button><button data-f="json">Sicherung speichern (JSON)</button><button data-f="ged">GEDCOM speichern (als .txt)</button><button data-f="import">Datei importieren (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear">Alle Personen löschen</button></div></div>
+<button id="rel" aria-pressed="false">Verwandtschaft</button>
 <button id="new" class="main">Person anlegen</button>
 </header>
 <div id="note" hidden><span>Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.</span><button id="leave">Zum eigenen Stammbaum</button></div>
 <main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
 <div id="state" role="status"></div>
+<div id="kin" role="status" hidden></div>
 <div class="zoom"><button class="icon" id="zi" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon" id="zo" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="fit">Einpassen</button></div>
 <div id="start" hidden><form id="first"><h1>Mit wem beginnt der Stammbaum?</h1><p>Am besten mit dir. Eltern, Partner und Kinder kommen danach mit einem Klick dazu.</p>
 <div class="g"><label>Vorname<input id="s-first" autocomplete="off"></label><label>Nachname<input id="s-last" autocomplete="off"></label><label class="w">Geburtsdatum oder Jahr<input id="s-born" autocomplete="off" placeholder="z. B. 14.3.1986"></label></div>
@@ -101,5 +108,5 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <div id="toast" role="status" hidden></div></div>
 <aside id="aside" aria-label="Person bearbeiten" hidden></aside></main>
 <dialog id="dlg"></dialog><input type="file" id="up" accept=".json,.ged,.gedcom,.txt" hidden>
-<script src="layout.js"></script><script src="app.js"></script>
+<script src="layout.js"></script><script src="kinship.js"></script><script src="app.js"></script>
 </body></html>
