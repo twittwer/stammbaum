@@ -5,13 +5,14 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Mehrere Partner, Scheidungen, Halbgeschwister, Adoptiv- und Pflegekinder
 - Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
+- Mehrere Stammbäume im selben Browser, Wechsel über „Stammbäume“
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM
 - Import von JSON-Sicherungen und GEDCOM
 
 ## Daten
 
-Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link überschreibt den eigenen Stammbaum nicht. Wer die Browserdaten löscht, löscht auch den Stammbaum: regelmäßig über „Datei“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um.
+Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Datei“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um.
 
 ## Entwicklung
 

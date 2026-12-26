@@ -37,6 +37,7 @@ header :focus-visible{outline-color:#ffb3c0}
 .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font-weight:500}
 .pop button:hover,.pop button:focus-visible{background:var(--field)}
 .pop p{padding:8px 14px;color:var(--soft)}
+.pop .t{display:flex;align-items:center;gap:4px}.pop .t [data-tree]{flex:1;padding-block:6px;overflow-wrap:anywhere;font-weight:700}.pop .t [aria-current]{color:var(--red)}.pop .t small{display:block;font-size:13px;font-weight:400;color:var(--soft)}.pop .t .icon{display:grid;width:44px;flex:none;padding:0}
 #mode{flex:0 1 170px;width:auto}
 .icon{width:44px;padding:0;display:grid;place-items:center}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -84,10 +85,11 @@ header button[aria-pressed=true]{background:var(--barink);color:#14291c}
 #kin .icon{flex:none}
 @media(max-width:760px){
 main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top:1px solid var(--edge)}
-#title{flex-basis:100%;font-size:22px}.find{flex:1 1 120px}#mode{flex:1 1 110px}header{gap:6px;padding:6px 16px 10px}}
+#title{flex:1 1 calc(100% - 150px);font-size:22px}.find{flex:1 1 120px}#mode{flex:1 1 110px}header{gap:6px;padding:6px 16px 10px}}
 </style></head><body>
 <header>
 <input id="title" aria-label="Name des Stammbaums" placeholder="Unser Stammbaum" maxlength="80">
+<div id="treebox" style="position:relative" hidden><button id="trees" aria-haspopup="true" aria-expanded="false">Stammbäume</button><div id="treelist" class="pop" hidden></div></div>
 <div class="find"><input id="q" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"><div id="hits" class="pop" hidden></div></div>
 <select id="mode" aria-label="Ansicht"><option value="all">Alle Personen</option><option value="up">Nur Vorfahren</option><option value="down">Nur Nachkommen</option></select>
 <button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
@@ -97,7 +99,7 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <button id="rel" aria-pressed="false">Verwandtschaft</button>
 <button id="new" class="main">Person anlegen</button>
 </header>
-<div id="note" hidden><span id="note-t"></span><button id="adopt">Bei mir speichern</button><button id="leave">Zum eigenen Stammbaum</button></div>
+<div id="note" hidden><span>Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.</span><button id="leave">Zum eigenen Stammbaum</button></div>
 <main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
 <div id="state" role="status"></div>
 <div id="kin" role="status" hidden></div>
