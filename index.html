@@ -93,11 +93,11 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
 <button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
 <div style="position:relative"><button id="file" aria-haspopup="true" aria-expanded="false">Datei</button><div id="menu" class="pop" hidden>
-<button data-f="png">Als Bild speichern (PNG)</button><button data-f="svg">Als Vektorgrafik speichern (SVG)</button><button data-f="json">Sicherung speichern (JSON)</button><button data-f="ged">GEDCOM speichern (als .txt)</button><button data-f="import">Datei importieren (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear">Alle Personen löschen</button></div></div>
+<button data-f="link" hidden>Link zum Teilen</button><button data-f="png">Als Bild speichern (PNG)</button><button data-f="svg">Als Vektorgrafik speichern (SVG)</button><button data-f="json">Sicherung speichern (JSON)</button><button data-f="ged">GEDCOM speichern (als .txt)</button><button data-f="import">Datei importieren (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear">Alle Personen löschen</button></div></div>
 <button id="rel" aria-pressed="false">Verwandtschaft</button>
 <button id="new" class="main">Person anlegen</button>
 </header>
-<div id="note" hidden><span>Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.</span><button id="leave">Zum eigenen Stammbaum</button></div>
+<div id="note" hidden><span id="note-t"></span><button id="adopt">Bei mir speichern</button><button id="leave">Zum eigenen Stammbaum</button></div>
 <main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
 <div id="state" role="status"></div>
 <div id="kin" role="status" hidden></div>
@@ -108,5 +108,5 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <div id="toast" role="status" hidden></div></div>
 <aside id="aside" aria-label="Person bearbeiten" hidden></aside></main>
 <dialog id="dlg"></dialog><input type="file" id="up" accept=".json,.ged,.gedcom,.txt" hidden>
-<script src="layout.js"></script><script src="kinship.js"></script><script src="app.js"></script>
+<script src="layout.js"></script><script src="kinship.js"></script><script src="link.js"></script><script src="app.js"></script>
 </body></html>

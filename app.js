@@ -9,6 +9,7 @@ const TYPES = {married: 'verheiratet', partner: 'Partnerschaft', divorced: 'gesc
 let own = {}, demo = null, server = {}, ready = false, readonly = false, db = null, downloads = null;
 const pending = new Map(), flying = new Set();
 let past = [], future = [], sel = null, root = null, mode = 'all', L = null, view = {x: 0, y: 0, k: 1}, fitted = false;
+let shared = false; // true: demo stammt aus einem geteilten Link
 let kin = null; // null: aus, sonst Liste mit 0 bis 2 gewählten Personen
 const docs = () => demo || own;
 const canEdit = () => !!demo || (ready && !readonly);
@@ -156,6 +157,7 @@ function render() {
   const old = sel && L?.pos[sel], real = people().length, foc = document.activeElement?.dataset?.id;
   if (sel && !P(sel)) { sel = null; }
   if (mode !== 'all' && !P(root)) { mode = 'all'; }
+  queueUrl();
   if (!sel && !aside.hidden) panel();
   const blank = !real && ready && !demo; $('start').hidden = !blank; svg.classList.toggle('ghost', blank);
   document.querySelector('.zoom').hidden = blank;
@@ -165,7 +167,7 @@ function render() {
     svg.innerHTML = `<g id="cam" font-family='${LIVE.font}'>${drawing(LIVE, true)}</g>`; cam();
     if (real && !fitted) { fit(); fitted = true; }
     if (foc) [...svg.querySelectorAll('.p')].find(e => e.dataset.id === foc)?.focus({preventScroll: true}); }
-  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('new').disabled = !canEdit();
+  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('adopt').hidden = !shared; $('note-t').textContent = shared ? 'Geteilter Stammbaum aus einem Link. In diesem Browser noch nicht gespeichert.' : 'Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.'; $('new').disabled = !canEdit();
   const t = docs()['meta/tree']?.title || ''; if (document.activeElement !== $('title')) $('title').value = t; $('title').readOnly = !canEdit();
   kinBox(); $('mode').value = mode; const who = P(root) && mode !== 'all' ? ' von ' + (P(root).first || name(root)) : '';
   $('mode').options[1].text = 'Vorfahren' + (mode === 'up' ? who : ''); $('mode').options[2].text = 'Nachkommen' + (mode === 'down' ? who : '');
@@ -343,7 +345,43 @@ function sample() {
   for (const u of ['a b', 'c d', 'e f', 'g h', 'i j divorced', 'o q', 'r s', 'l t', 'm w']) { const [a, b, t] = u.split(' '); d[ukey(a, b)] = {a, b, type: t || 'married'}; }
   return d;
 }
-function setDemo(on) { flush(); kin = null; demo = on ? sample() : null; past = []; future = []; sel = null; mode = 'all'; fitted = false; L = null; if (!on) svg.innerHTML = ''; render(); panel(); }
+function setDemo(on) { flush(); kin = null; shared = false; demo = on ? sample() : null; past = []; future = []; sel = null; mode = 'all'; fitted = false; L = null; if (!on) svg.innerHTML = ''; render(); panel(); }
+
+// ---- Stammbaum in der Adresszeile (nur außerhalb von Claude) ----
+let urlOn = false, urlTimer = 0, urlRun = 0;
+function queueUrl() { if (!urlOn) return; clearTimeout(urlTimer); urlTimer = setTimeout(() => writeUrl().catch(() => {}), 400); }
+async function writeUrl() {
+  clearTimeout(urlTimer); const n = ++urlRun, empty = (demo && !shared) || !people().length, h = empty ? '' : '#' + await LINK.encode(docs(), {mode, root});
+  if (n === urlRun && location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
+  return location.href;
+}
+async function openUrl() {
+  const h = location.hash.slice(1); urlOn = false; clearTimeout(urlTimer); urlRun++;
+  if (h.startsWith(LINK.PRE)) try {
+    const d = await LINK.decode(h), mine = LINK.equal(d.docs, own); flush();
+    if (Object.keys(d.docs).some(k => k.startsWith('people/'))) { // Der eigene Stammbaum bleibt unberührt
+      if (!mine) { demo = d.docs; shared = true; mode = d.mode; root = d.root; } else { demo = null; shared = false; mode = 'all'; }
+      if (dlg.open) dlg.close(); past = []; future = []; sel = null; kin = null; fitted = false; L = null; render(); panel(); }
+  } catch { toast('Der Link ist unvollständig oder beschädigt.'); }
+  urlOn = true; queueUrl();
+}
+function adopt() {
+  flush(); const d = demo, v = {mode, root}, mine = Object.keys(own).some(k => k.startsWith('people/'));
+  const back = () => { demo = null; shared = false; past = []; future = []; sel = null; kin = null; fitted = false; L = null; };
+  const take = () => { back(); ({mode, root} = v); commit({...Object.fromEntries(Object.keys(own).map(k => [k, null])), ...d}); toast('In diesem Browser gespeichert.'); };
+  const add = () => { back(); const o = {people: {}, unions: []}; for (const [k, x] of Object.entries(d)) if (k.startsWith('people/')) o.people[k.slice(7)] = {...x, parents: (x.parents || []).filter(p => d['people/' + p])}; else if (k.startsWith('unions/') && d['people/' + x.a] && d['people/' + x.b]) o.unions.push(x); bring(o, false); };
+  if (!mine) return take();
+  confirmBox('Du hast schon einen Stammbaum', 'Der geteilte Stammbaum kann ihn ersetzen oder zu ihm dazukommen.', [['Dazunehmen', add], ['Ersetzen', take]]);
+}
+async function shareLink() {
+  const u = await writeUrl(); asked = null;
+  dlg.innerHTML = `<h2>Link zum Teilen</h2><p>Der Link enthält alle Personen mit Daten und Notizen, auch lebende. Wer ihn bekommt, kann alles lesen. Er zeigt den jetzigen Stand, spätere Änderungen brauchen einen neuen Link.</p>${u.length > 8000 ? `<p class="warn">Mit ${u.length.toLocaleString('de')} Zeichen ist er sehr lang. Manche Messenger und Mailprogramme schneiden ihn ab, dann besser eine Sicherung (JSON) schicken.</p>` : ''}<label style="margin-top:12px">Link<input id="d-url" readonly></label><div class="foot"><button class="main" id="d-copy">Link kopieren</button><button id="d-no">Schließen</button></div>`;
+  $('d-url').value = u; $('d-url').onfocus = e => e.target.select(); $('d-no').onclick = () => dlg.close();
+  $('d-copy').onclick = async () => { try { await navigator.clipboard.writeText(u); dlg.close(); toast('Link kopiert.'); } catch { $('d-url').focus(); $('d-url').select(); $('d-copy').textContent = 'Bitte von Hand kopieren'; } };
+  if (!dlg.open) dlg.showModal();
+}
+if (alone && window.CompressionStream) { document.querySelector('[data-f=link]').hidden = false; addEventListener('hashchange', openUrl); }
+$('adopt').onclick = adopt;
 
 // ---- Bedienung ----
 $('undo').onclick = undo; $('redo').onclick = redo; $('zi').onclick = () => zoom(1.25); $('zo').onclick = () => zoom(.8); $('fit').onclick = fit; $('leave').onclick = () => setDemo(false); $('new').onclick = () => { if (kin) setKin(null); flush(); ask('solo'); };
@@ -354,6 +392,7 @@ const menu = on => { $('menu').hidden = !on; $('file').setAttribute('aria-expand
 $('file').onclick = () => menu($('menu').hidden);
 document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#file')) menu(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; flush();
   if (f === 'demo') setDemo(true); else if (f === 'import') { if (canEdit()) $('up').click(); } else if (!people().length) toast('Der Stammbaum ist noch leer.');
+  else if (f === 'link') shareLink().catch(() => toast('Der Link konnte nicht erstellt werden.'));
   else if (f === 'clear') confirmBox('Alle Personen löschen?', `${people().length} Personen und ihre Verbindungen werden entfernt. Rückgängig geht nur, solange diese Seite offen ist.`, [['Alle löschen', () => { sel = null; commit(Object.fromEntries(Object.keys(docs()).filter(k => !k.startsWith('meta/')).map(k => [k, null]))); panel(); }]]);
   else save(f).catch(x => { if (x?.code !== 'declined') toast('Die Datei konnte nicht gespeichert werden.'); }); });
 $('q').oninput = $('q').onfocus = () => { const q = $('q').value.trim().toLowerCase(), h = $('hits'); h.hidden = !q; if (!q) return; const r = people().filter(i => { const p = P(i), t = [p.first, p.last, p.maiden, p.born, p.bornAt, p.job].join(' ').toLowerCase(); return q.split(/\s+/).every(w => t.includes(w)); }).slice(0, 30);
@@ -378,6 +417,6 @@ document.fonts?.ready.then(() => { if (L) render(); });
 const hot = window.claude?.hot;
 hot?.snapshot(() => { flush(); return {sel, kin, root, mode, demo, view, past: past.slice(-30), future: future.slice(-30), ask: asked && {...asked, v: vals()}, s: ['s-first', 's-last', 's-born'].map(i => $(i).value)}; });
 const go = d => { if (d?.view) { ({sel = null, kin = null, root = null, mode = 'all', demo = null, view, past = [], future = []} = d); fitted = !!sel; d.s?.forEach((v, i) => { $(['s-first', 's-last', 's-born'][i]).value = v; }); if (demo) { render(); panel(); } }
-  const keep = d?.sel; boot().then(() => { if (!d?.ask && !keep) return; let n = 0; const t = setInterval(() => { if (canEdit() || ++n > 100) { clearInterval(t); if (keep && P(keep) && !sel) select(keep); if (d.ask && canEdit()) { sel = d.ask.base; ask(d.ask.kind, d.ask.v); } } }, 100); }); };
+  const keep = d?.sel; boot().then(() => { if (alone && window.CompressionStream) openUrl(); if (!d?.ask && !keep) return; let n = 0; const t = setInterval(() => { if (canEdit() || ++n > 100) { clearInterval(t); if (keep && P(keep) && !sel) select(keep); if (d.ask && canEdit()) { sel = d.ask.base; ask(d.ask.kind, d.ask.v); } } }, 100); }); };
 if (hot?.ready) hot.ready(go); else go(hot?.data);
 }
