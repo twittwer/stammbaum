@@ -21,6 +21,7 @@ Kein Build-Schritt, keine Abhängigkeiten: `index.html` im Browser öffnen.
 - `layout.js`: berechnet die Anordnung (reine Funktion, ohne DOM)
 - `app.js`: Daten, Zeichnung, Bedienung, Import und Export
 - `kinship.js`: Verwandtschaftsbezeichnungen (Test: `node --test`)
+- `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
 - `fonts/`: Alegreya Sans, SIL Open Font License
 

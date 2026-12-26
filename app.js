@@ -25,7 +25,8 @@ const kidMap = () => { const m = {}; for (const i of people()) for (const p of p
 const name = id => { const p = P(id); return p ? [p.first, p.last].filter(Boolean).join(' ') || 'Ohne Namen' : ''; };
 const year = s => (String(s || '').match(/\b\d{4}\b/) || [])[0];
 const yr = id => +(year(P(id)?.born) || 9999);
-const life = p => [p.born && '* ' + (year(p.born) || p.born), p.died && ('† ' + (year(p.died) || '')).trim()].filter(Boolean).join('   ');
+const life = p => { const a = AGE.age(p.born, p.died); return [p.born && '* ' + (year(p.born) || p.born), p.died && ('† ' + (year(p.died) || '')).trim()].filter(Boolean).join('   ') + (a ? ` (${a.about ? 'ca. ' : ''}${a.years})` : ''); };
+const ageText = p => { const a = AGE.age(p.born, p.died); if (!a) return ''; const n = `${a.about ? 'etwa ' : ''}${a.years} ${a.years === 1 ? 'Jahr' : 'Jahre'} alt`; return p.died ? 'Wurde ' + n : n[0].toUpperCase() + n.slice(1); };
 
 function commit(ch, tag) {
   if (!canEdit()) return toast(readonly ? 'Du hast hier nur Leserechte.' : 'Der Stammbaum lädt noch.');
@@ -239,7 +240,7 @@ function select(id) { if (kin) return pickKin(id); flush(); sel = id; if (id && 
 let timer = 0;
 function flush() { if (timer) { clearTimeout(timer); timer = 0; saveForm(); } }
 function saveForm() { const id = aside.dataset.id, p = P(id); if (!p) return; const n = {...p}; for (const f of FIELDS) { const e = $('f-' + f); if (e) n[f] = e.value.trim(); } const a = $('f-adopted'); if (a) n.adopted = a.checked;
-  for (const k in n) if (n[k] === '' || n[k] === false) delete n[k]; commit({['people/' + id]: n}, 'form' + id); $('p-name').textContent = name(id); warn(id); }
+  for (const k in n) if (n[k] === '' || n[k] === false) delete n[k]; commit({['people/' + id]: n}, 'form' + id); $('p-name').textContent = name(id); $('p-age').textContent = ageText(P(id)); warn(id); }
 function warn(id) { const y = yr(id), w = []; if (y < 9999) { for (const p of parents(id)) if (yr(p) < 9999 && yr(p) + 12 > y) w.push(`Bitte prüfen: ${name(p)} ist ${yr(p)} geboren, das passt nicht zur Elternschaft.`); const d = +year(P(id).died); if (d && d < y) w.push('Bitte prüfen: Das Sterbejahr liegt vor dem Geburtsjahr.'); } const e = $('p-warn'); if (e) { e.textContent = w.join(' '); e.hidden = !w.length; } }
 const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function panel() {
@@ -249,7 +250,7 @@ function panel() {
   const row = (id, sub, extra, kind) => `<div class="rel"><button class="n" data-go="${esc(id)}">${esc(name(id))}<small>${esc(sub || life(P(id)))}</small></button>${extra || ''}${ed ? `<button class="icon" data-cut="${kind}" data-id="${esc(id)}" aria-label="Verbindung zu ${esc(name(id))} lösen" title="Verbindung lösen">${X}</button>` : ''}</div>`;
   const ps = parents(sel), sib = ps.length ? people().filter(i => i !== sel && parents(i).some(q => ps.includes(q))) : [];
   const add = (k, t, off) => ed ? `<button data-add="${k}" ${off ? 'disabled' : ''}>${t}</button>` : '';
-  aside.innerHTML = `<div class="top"><h2 id="p-name">${esc(name(sel))}</h2><button class="icon" id="close" aria-label="Schließen">${X}</button></div>
+  aside.innerHTML = `<div class="top"><div><h2 id="p-name">${esc(name(sel))}</h2><p id="p-age">${esc(ageText(p))}</p></div><button class="icon" id="close" aria-label="Schließen">${X}</button></div>
 <div class="g">${add('parent', 'Elternteil', ps.length > 1)}${add('partner', 'Partner')}${add('child', 'Kind')}${add('sibling', 'Geschwister', !ps.length)}</div>
 <p class="warn" id="p-warn" hidden></p>
 <h3>Angaben</h3><div class="g">${inp('first', 'Vorname')}${inp('last', 'Nachname')}${inp('maiden', 'Geburtsname')}<label>Geschlecht<select id="f-sex" ${ro}>${[['', 'keine Angabe'], ['f', 'weiblich'], ['m', 'männlich'], ['x', 'divers']].map(([v, t]) => `<option value="${v}" ${v === (p.sex || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
