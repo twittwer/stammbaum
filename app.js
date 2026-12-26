@@ -82,7 +82,7 @@ function openTree(id, d) {
 }
 function addTree(d = {}, src) { flush(); const id = uid(); if (!isEmpty(d)) putTree(id, d, src); openTree(id, d); }
 function treeMenu() {
-  const l = trees(); $('treelist').innerHTML = l.map(t => { const on = t.id === tree && !demo; return `<div class="t"><button data-tree="${esc(t.id)}" ${on ? 'aria-current="true"' : ''}>${esc(t.name)}<small>${t.n === 1 ? '1 Person' : (+t.n || 0) + ' Personen'}${on ? ', geöffnet' : ''}</small></button><button class="icon" data-kill="${esc(t.id)}" aria-label="${esc(t.name)} löschen" title="Löschen">${X}</button></div>`; }).join('') + '<button data-tree="">Neuer Stammbaum</button>';
+  const l = trees(); $('treelist').innerHTML = l.map(t => { const on = t.id === tree && !demo; return `<div class="t"><button data-tree="${esc(t.id)}" ${on ? 'aria-current="true"' : ''}>${esc(t.name)}<small>${t.n === 1 ? '1 Person' : (+t.n || 0) + ' Personen'}${on ? ', geöffnet' : ''}</small></button><button class="icon" data-kill="${esc(t.id)}" aria-label="${esc(t.name)} löschen" title="Löschen">${BIN}</button></div>`; }).join('') + '<button data-tree="">Neuer Stammbaum</button>';
 }
 function killTree(id) {
   const t = trees().find(t => t.id === id); if (!t) return;
@@ -242,12 +242,13 @@ function flush() { if (timer) { clearTimeout(timer); timer = 0; saveForm(); } }
 function saveForm() { const id = aside.dataset.id, p = P(id); if (!p) return; const n = {...p}; for (const f of FIELDS) { const e = $('f-' + f); if (e) n[f] = e.value.trim(); } const a = $('f-adopted'); if (a) n.adopted = a.checked;
   for (const k in n) if (n[k] === '' || n[k] === false) delete n[k]; commit({['people/' + id]: n}, 'form' + id); $('p-name').textContent = name(id); $('p-age').textContent = ageText(P(id)); warn(id); }
 function warn(id) { const y = yr(id), w = []; if (y < 9999) { for (const p of parents(id)) if (yr(p) < 9999 && yr(p) + 12 > y) w.push(`Bitte prüfen: ${name(p)} ist ${yr(p)} geboren, das passt nicht zur Elternschaft.`); const d = +year(P(id).died); if (d && d < y) w.push('Bitte prüfen: Das Sterbejahr liegt vor dem Geburtsjahr.'); } const e = $('p-warn'); if (e) { e.textContent = w.join(' '); e.hidden = !w.length; } }
-const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'; // nur zum Schließen
+const BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>'; // zum Löschen
 function panel() {
   const p = P(sel); const was = aside.hidden; aside.hidden = !p; if (!p) { aside.dataset.id = ''; return; }
   const top = aside.dataset.id === sel ? aside.scrollTop : 0; aside.dataset.id = sel; const ed = canEdit(), ro = ed ? '' : 'disabled';
   const inp = (f, t, c = '', ph = '') => `<label class="${c}">${t}<input id="f-${f}" value="${esc(p[f])}" placeholder="${ph}" autocomplete="off" ${ro}></label>`;
-  const row = (id, sub, extra, kind) => `<div class="rel"><button class="n" data-go="${esc(id)}">${esc(name(id))}<small>${esc(sub || life(P(id)))}</small></button>${extra || ''}${ed ? `<button class="icon" data-cut="${kind}" data-id="${esc(id)}" aria-label="Verbindung zu ${esc(name(id))} lösen" title="Verbindung lösen">${X}</button>` : ''}</div>`;
+  const row = (id, sub, extra, kind) => `<div class="rel"><button class="n" data-go="${esc(id)}">${esc(name(id))}<small>${esc(sub || life(P(id)))}</small></button>${extra || ''}${ed ? `<button class="icon" data-cut="${kind}" data-id="${esc(id)}" aria-label="Verbindung zu ${esc(name(id))} löschen" title="Verbindung löschen">${BIN}</button>` : ''}</div>`;
   const ps = parents(sel), sib = ps.length ? people().filter(i => i !== sel && parents(i).some(q => ps.includes(q))) : [];
   const add = (k, t, off) => ed ? `<button data-add="${k}" ${off ? 'disabled' : ''}>${t}</button>` : '';
   aside.innerHTML = `<div class="top"><div><h2 id="p-name">${esc(name(sel))}</h2><p id="p-age">${esc(ageText(p))}</p></div><button class="icon" id="close" aria-label="Schließen">${X}</button></div>
@@ -269,7 +270,7 @@ aside.addEventListener('click', e => { const b = e.target.closest('button'); if 
   if (b.id === 'close') select(null); else if (b.id === 'del') { const n = name(sel); drop(sel); toast(`${n} gelöscht. Mit „Rückgängig“ zurückholen.`); }
   else if ('kin' in d) setKin([sel]); else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) { root = sel; mode = d.mode; render(); fit(); }
   else if (d.cut) { const o = d.id, un = (k, p) => ({['people/' + k]: {...P(k), parents: parents(k).filter(q => q !== p)}});
-    commit(d.cut === 'parent' ? un(sel, o) : d.cut === 'child' ? un(o, sel) : {[ukey(sel, o)]: null}); panel(); } });
+    commit(d.cut === 'parent' ? un(sel, o) : d.cut === 'child' ? un(o, sel) : {[ukey(sel, o)]: null}); panel(); toast(`Verbindung gelöscht. ${name(o)} bleibt im Stammbaum.`); } });
 function drop(id) { const c = {['people/' + id]: null}; for (const k of kids(id)) c['people/' + k] = {...P(k), parents: parents(k).filter(p => p !== id)}; for (const [k, u] of unions()) if (u.a === id || u.b === id) c[k] = null; commit(c); panel(); }
 
 // ---- Dialoge ----
