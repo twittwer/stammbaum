@@ -157,18 +157,18 @@ function drawing(C, live) {
   L.top.forEach((y, g) => { if (g % 2 === 0) o.push(`<rect x="${live ? -50000 : -40}" y="${y - 28}" width="${live ? 100000 : L.width + 80}" height="${(L.top[g + 1] ?? y + H + 56) - y}" fill="${C.band}"/>`); });
   const path = (d, x = '') => o.push(`<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2.5" stroke-linecap="round" ${x}/>`);
   for (const f of L.fams) {
-    const [a, b] = f.parents, cut = f.parents.length > 1 && U[ukey(a, b)] === 'divorced'; let y0;
-    if (f.adj) { const y = L.pos[a].y + H / 2, l = Math.min(L.pos[a].x, L.pos[b].x) + W / 2, r = Math.max(L.pos[a].x, L.pos[b].x) - W / 2; path(`M${l} ${y}H${r}`); y0 = y;
-      if (cut) path(`M${f.legs[0] - 7} ${y + 6}l6 -12M${f.legs[0] + 1} ${y + 6}l6 -12`); }
-    else if (f.parents.length > 1) { const m = f.legs[1]; path(`M${f.legs[0]} ${L.pos[a].y + H}V${f.bus}H${m}V${L.pos[b].y + H}`); y0 = f.bus; }
+    const [a, b] = f.parents, cut = f.parents.length > 1 && U[ukey(a, b)] === 'divorced', slash = (x, y) => cut && path(`M${x - 7} ${y + 6}l6 -12M${x + 1} ${y + 6}l6 -12`); let y0;
+    if (f.adj) { const y = L.pos[a].y + H / 2, l = Math.min(L.pos[a].x, L.pos[b].x) + W / 2, r = Math.max(L.pos[a].x, L.pos[b].x) - W / 2; path(`M${l} ${y}H${r}`); y0 = y; slash(f.legs[0], y); }
+    else if (f.arc) { const e = f.arc, l = e.xs[e.hub], r = e.xs[e.out], q = 8 * e.dir, z = L.pos[a].y + H; path(`M${l} ${z}V${e.y - 8}Q${l} ${e.y} ${l + q} ${e.y}H${r - q}Q${r} ${e.y} ${r} ${e.y - 8}V${z}`); y0 = e.y; slash((l + f.legs[0]) / 2, y0); }
+    else if (f.parents.length > 1) { const m = f.legs[1]; path(`M${f.legs[0]} ${L.pos[a].y + H}V${f.bus}H${m}V${L.pos[b].y + H}`); y0 = f.bus; slash((f.legs[0] + m) / 2, y0); }
     else y0 = L.pos[a].y + H;
-    const x0 = f.adj || f.parents.length < 2 ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2;
+    const x0 = f.legs.length < 2 ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2;
     for (const k of f.kids) path(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus), P(k).adopted ? 'stroke-dasharray="2 7"' : '');
   }
   // Weg zwischen zwei Personen über die übrigen Linien legen
   if (trail.length) { const line = d => o.push(`<path d="${d}" fill="none" stroke="${C.red}" stroke-width="5" stroke-linecap="round"/>`), H2 = H / 2;
-    for (const f of L.fams) { const [a, b] = f.parents, x0 = f.adj || !b ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2, y0 = f.adj ? L.pos[a].y + H2 : b ? f.bus : L.pos[a].y + H;
-      const leg = p => { const n = f.parents.indexOf(p); if (f.adj) line(`M${L.pos[p].x} ${y0}H${x0}`); else if (b) line(`M${f.legs[n]} ${L.pos[p].y + H}V${f.bus}H${x0}`); };
+    for (const f of L.fams) { const [a, b] = f.parents, x0 = f.legs.length < 2 ? f.legs[0] : (f.legs[0] + f.legs[1]) / 2, y0 = f.arc ? f.arc.y : f.adj ? L.pos[a].y + H2 : b ? f.bus : L.pos[a].y + H;
+      const leg = p => { const n = f.parents.indexOf(p); if (f.arc) line(`M${f.arc.xs[p]} ${L.pos[p].y + H}V${y0}H${x0}`); else if (f.adj) line(`M${L.pos[p].x} ${y0}H${x0}`); else if (b) line(`M${f.legs[n]} ${L.pos[p].y + H}V${f.bus}H${x0}`); };
       if (b && onWay(a, b)) { leg(a); leg(b); }
       for (const k of f.kids) for (const p of f.parents) if (onWay(k, p)) { line(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus)); leg(p); } } }
   for (const i of L.ids) {

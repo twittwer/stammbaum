@@ -42,7 +42,12 @@ function layoutTree(ids, parentsOf, unions, yearOf) {
       const comp = [s], cs = new Set(comp); for (const i of comp) for (const j of near(i)) if (!cs.has(j)) { cs.add(j); comp.push(j); }
       const st = comp.find(i => near(i).length < 2) || s, line = [], done = new Set();
       const walk = i => { done.add(i); line.push(i); near(i).sort((a, b) => near(b).length - near(a).length || 0).reverse().forEach(j => done.has(j) || walk(j)); };
-      walk(st);
+      const hub = comp.reduce((m, i) => near(i).length > near(m).length ? i : m, s);
+      if (near(hub).length < 3) walk(st);
+      else { // Drei und mehr Partner: abwechselnd rechts und links, Kinderlose nach innen, damit ihre Klammer keine Kinderlinie kreuzt
+        const both = i => kids[i].filter(k => par[k].includes(hub)).length; done.add(hub); const sides = [[], []];
+        near(hub).sort((a, b) => both(a) - both(b)).forEach((j, n) => { if (done.has(j)) return; line.length = 0; walk(j); sides[n % 2].push(...line); });
+        line.length = 0; line.push(...sides[1].reverse(), hub, ...sides[0]); }
       const b = {ids: line, gen: G[s], x: 0, w: line.length * W + (line.length - 1) * IN}; for (const i of line) block[i] = b;
     }
     const off = i => block[i].ids.indexOf(i) * (W + IN) + W / 2, cx = i => block[i].x + off(i);
@@ -51,7 +56,9 @@ function layoutTree(ids, parentsOf, unions, yearOf) {
     c.forEach(visit);
     const F = [...fams.values()].filter(f => G[f.parents[0]] !== undefined);
     const adj = f => f.parents.length === 2 && block[f.parents[0]] === block[f.parents[1]] && Math.abs(off(f.parents[0]) - off(f.parents[1])) < W + IN + 1;
-    const src = f => f.parents.reduce((s, p) => s + cx(p), 0) / f.parents.length;
+    // Partner im selben Block, aber nicht nebeneinander: Klammer unter den Karten dazwischen, Kinder hängen neben dem äußeren Partner
+    const far = f => { if (f.parents.length < 2 || block[f.parents[0]] !== block[f.parents[1]] || adj(f)) return null; const [a, b] = f.parents, l = block[a].ids, [h, o] = near(a).length >= near(b).length ? [a, b] : [b, a]; return {hub: h, out: o, dir: Math.sign(l.indexOf(o) - l.indexOf(h)), level: Math.abs(l.indexOf(o) - l.indexOf(h)) - 1}; };
+    const src = f => { const e = far(f); return e ? cx(e.out) - e.dir * (W + IN) / 2 : f.parents.reduce((s, p) => s + cx(p), 0) / f.parents.length; };
     const of = {}, up = new Map(); for (const f of F) { for (const k of f.kids) of[k] = f; for (const p of f.parents) { const b = block[p]; if (!up.has(b)) up.set(b, new Set()); up.get(b).add(f); } }
     const down = b => { const v = b.ids.filter(i => of[i]).map(i => src(of[i]) - off(i)); return v; };
     const upw = b => [...(up.get(b) || [])].filter(f => f.kids.length).map(f => { const m = f.kids.reduce((s, k) => s + cx(k), 0) / f.kids.length; return b.x + m - src(f); });
@@ -87,17 +94,21 @@ function layoutTree(ids, parentsOf, unions, yearOf) {
     load(best); mirror(); load(best); settle(60);
     let lo = Infinity, hi = -Infinity; for (const i of c) { lo = Math.min(lo, cx(i)); hi = Math.max(hi, cx(i)); }
     for (const i of c) pos[i] = {x: Math.round(cx(i) - lo + left + W / 2), gen: G[i]};
-    for (const f of F) famList.push({...f, adj: adj(f), gap: Math.max(...f.parents.map(p => G[p]))});
+    for (const f of F) famList.push({...f, adj: adj(f), arc: far(f), gap: Math.max(...f.parents.map(p => G[p]))});
     left += hi - lo + W + 90; rows = Math.max(rows, lv.length);
   }
   // Waagerechte Linien verschiedener Familien bekommen eigene Spuren
   const lanes = Array.from({length: rows}, () => []), nth = {};
-  for (const f of famList) { f.legs = f.adj ? [(pos[f.parents[0]].x + pos[f.parents[1]].x) / 2] : f.parents.map(p => { const n = f.parents.length > 1 ? (nth[p] = (nth[p] || 0) + 1) : 0; return pos[p].x + n * 12; });
+  const deep = Array(rows).fill(0);
+  for (const f of famList) if (f.arc) deep[f.gap] = Math.max(deep[f.gap], f.arc.level);
+  for (const f of famList) { const e = f.arc;
+    if (e) { const n = 14 * e.level * e.dir; e.xs = {[e.hub]: pos[e.hub].x + n, [e.out]: pos[e.out].x - 14 * e.dir}; }
+    f.legs = e ? [pos[e.out].x - e.dir * (W + IN) / 2] : f.adj ? [(pos[f.parents[0]].x + pos[f.parents[1]].x) / 2] : f.parents.map(p => { const n = f.parents.length > 1 ? (nth[p] = (nth[p] || 0) + 1) : 0; return pos[p].x + n * 12; });
     const xs = f.legs.concat(f.kids.map(k => pos[k].x)); f.a = Math.min(...xs); f.b = Math.max(...xs); }
-  for (const f of [...famList].sort((p, q) => p.a - q.a)) if (f.kids.length || !f.adj) { const L = lanes[f.gap]; let n = L.findIndex(e => e < f.a - 8); if (n < 0) n = L.length; L[n] = f.b; f.lane = n; }
-  const top = []; let y = 0; for (let g = 0; g < rows; g++) { top.push(y); y += H + 66 + Math.max(0, lanes[g].length - 1) * 14; }
+  for (const f of [...famList].sort((p, q) => p.a - q.a)) if (f.kids.length || (!f.adj && !f.arc)) { const L = lanes[f.gap]; let n = L.findIndex(e => e < f.a - 8); if (n < 0) n = L.length; L[n] = f.b; f.lane = n; }
+  const top = []; let y = 0; for (let g = 0; g < rows; g++) { top.push(y); y += H + 66 + Math.max(0, deep[g] - 1) * 12 + Math.max(0, lanes[g].length - 1) * 14; }
   for (const i of ids) pos[i].y = top[pos[i].gen];
-  for (const f of famList) f.bus = top[f.gap] + H + 30 + (f.lane || 0) * 14;
+  for (const f of famList) { f.bus = top[f.gap] + H + 30 + Math.max(0, deep[f.gap] - 1) * 12 + (f.lane || 0) * 14; if (f.arc) f.arc.y = top[f.gap] + H + 13 + (f.arc.level - 1) * 12; }
   return {pos, fams: famList, top, width: Math.max(0, left - 90), height: rows ? top[rows - 1] + H : 0};
 }
 if (typeof module !== 'undefined') module.exports = {layoutTree, CARD};
