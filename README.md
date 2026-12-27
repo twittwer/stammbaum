@@ -9,6 +9,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
 - Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen
 - Eine geteilte und bearbeitete Datei wieder in den eigenen Stammbaum übernehmen, auch wenn beide Seiten weitergearbeitet haben
+- Gemeinsam bearbeiten über eine Datei in Google Drive, auch mehrere verknüpfte Stammbäume (optional, Einrichtung: [GOOGLE.md](GOOGLE.md))
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM, mehrere Stammbäume samt Verknüpfungen in einer JSON-Datei
@@ -28,6 +29,10 @@ Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimier
 
 „Sicherung (JSON)“ verschicken, die andere Person öffnet und bearbeitet sie hier im Browser und schickt ihre Sicherung zurück. Beim Öffnen wird sie erkannt und angeboten, die Änderungen zu übernehmen. Nur was beide Seiten geändert haben oder was gelöscht wurde, muss entschieden werden. Dafür enthält die Datei Prüfsummen des zuletzt gemeinsamen Stands. Links und GEDCOM enthalten sie nicht, dort läuft der Abgleich über Namen und Daten.
 
+### Über Google Drive
+
+Mehrere Stammbäume samt Verknüpfungen liegen in einer JSON-Datei in Drive. Wer mitarbeiten darf, regelt die Freigabe dort. Jeder Browser behält eine vollständige Kopie und gleicht sie nach Änderungen und etwa alle 20 Sekunden ab, solange die Seite offen und angemeldet ist. Haben zwei Personen dieselbe Angabe unterschiedlich geändert, fragt die Seite nach. Skripte von Google werden erst geladen, wenn jemand „Google Drive“ öffnet oder verbunden ist. Die Anmeldung gilt etwa eine Stunde und nur im jeweiligen Tab.
+
 ## Entwicklung
 
 Kein Build-Schritt, keine Abhängigkeiten: `index.html` im Browser öffnen.
@@ -40,6 +45,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `merge.js`: Zusammenführen und Abtrennen (reine Funktionen)
 - `links.js`: Verknüpfte Personen (reine Funktionen)
 - `sync.js`: Bearbeitete Datei übernehmen (Drei-Wege-Abgleich mit dem zuletzt gemeinsamen Stand, reine Funktionen)
+- `drive.js`: Abgleich mit einer Datei in Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
 - `fonts/`: Alegreya Sans, SIL Open Font License

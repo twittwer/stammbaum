@@ -71,7 +71,8 @@ if (alone) {
 // stammbaum:list = [{id, name, n, src}], stammbaum:cur = id, stammbaum:t:<id> = Dokumente
 let tree = null;
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Speichern ist fehlgeschlagen. Der Browserspeicher ist voll oder gesperrt.'); return false; } };
+let onWrite = () => {};
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); onWrite(k); return true; } catch { toast('Speichern ist fehlgeschlagen. Der Browserspeicher ist voll oder gesperrt.'); return false; } };
 const trees = () => { const l = read('stammbaum:list'); return Array.isArray(l) ? l.filter(t => t?.id) : []; };
 const treeDocs = id => { const d = read('stammbaum:t:' + id); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; };
 const count = d => Object.keys(d).filter(k => k.startsWith('people/')).length;
@@ -99,7 +100,7 @@ function treeMenu() {
 }
 function killTree(id) {
   const t = trees().find(t => t.id === id); if (!t) return;
-  confirmBox(`„${t.name}“ löschen?`, `Dieser Stammbaum mit ${t.n === 1 ? 'einer Person' : t.n + ' Personen'} wird aus diesem Browser entfernt. Das lässt sich nicht rückgängig machen.`, [['Löschen', () => { flush(); dropTree(id); if (id === tree) { const n = trees()[0]?.id; own = {}; tree = null; openTree(n || uid()); } else { render(); panel(); } toast('Stammbaum gelöscht.'); }]]);
+  confirmBox(`„${t.name}“ löschen?`, `Dieser Stammbaum mit ${t.n === 1 ? 'einer Person' : t.n + ' Personen'} wird aus diesem Browser entfernt. ${conOf(id) ? 'In der gemeinsamen Datei in Google Drive bleibt er für die anderen erhalten.' : 'Das lässt sich nicht rückgängig machen.'}`, [['Löschen', () => { flush(); dropTree(id); if (id === tree) { const n = trees()[0]?.id; own = {}; tree = null; openTree(n || uid()); } else { render(); panel(); } toast('Stammbaum gelöscht.'); }]]);
 }
 addEventListener('storage', e => { if (!db && e.key === 'stammbaum:links' && !demo) { render(); if (!aside.contains(document.activeElement)) panel(); } // derselbe Stammbaum in einem anderen Tab geändert
   if (db || !tree || e.key !== 'stammbaum:t:' + tree || !e.newValue) return; own = treeDocs(tree); past = []; future = []; cut = null; if (!demo) { render(); if (!aside.contains(document.activeElement)) panel(); } });
@@ -115,7 +116,7 @@ function pump() {
     }).finally(() => { flying.delete(k); pump(); }); }
 }
 function status() {
-  const s = $('state'); let t = '';
+  const s = $('state'); let t = ''; s.classList.remove('ask'); if (ready && cloudStatus(s)) return;
   if (demo) t = ''; else if (!ready) t = slow ? 'Die Daten sind gerade nicht erreichbar.' : 'Stammbaum wird geladen …';
   else if (!db) t = 'In diesem Browser gespeichert'; else if (readonly) t = 'Nur Ansicht';
   else if (wait === -1) t = 'Nicht gespeichert'; else if (pending.size) t = 'Speichert …'; else if (past.length) t = 'Gespeichert';
@@ -418,18 +419,19 @@ function syncView() {
   const say = (id, w) => w.field === 'parent' ? (w.to ? `Elternteil ${nm(w.to)} dazu` : `Verbindung zu ${nm(w.from)} gelöst`) : w.field === 'type' ? `Beziehung zu ${nm(w.mate)}: ${w.to ? TYPES[w.to] || w.to : 'gelöst'}` : w.field === 'adopted' ? (w.to ? 'Adoptiv- oder Pflegekind' : 'nicht mehr als Adoptiv- oder Pflegekind') : !w.to ? `${FNAME[w.field]} entfernt (war ${show(w.field, w.from)})` : w.from ? `${FNAME[w.field]}: ${show(w.field, w.to)} statt ${show(w.field, w.from)}` : `${FNAME[w.field]}: ${show(w.field, w.to)}`;
   const yes = (k, t, s) => `<label class="tick part"><input type="checkbox" data-yes="${esc(k)}" ${mg.pick[k] === 'b' ? 'checked' : ''}><span>${esc(t)}<small>${esc(s)}</small></span></label>`, some = k => list.filter(x => x.kind === k), pack = (h, l, f) => l.length ? `<h3>${h} (${l.length})</h3>${l.map(f).join('')}` : '';
   const line = x => `<p class="chg"><b>${esc(nm(x.id))}</b><small>${esc(x.kind === 'edit' ? x.what.map(w => say(x.id, w)).join('; ') : factsIn(x.kind === 'new' ? D : A, x.id) || 'keine weiteren Angaben')}</small></p>`;
-  dlg.innerHTML = `<h2>${ask ? 'Bitte entscheide' : list.length ? 'Änderungen aus der Datei' : 'Nichts Neues in der Datei'}</h2><div class="scroll">
+  dlg.innerHTML = `<h2>${ask ? mg.cloud ? 'Unterschiede zu Google Drive' : 'Bitte entscheide' : list.length ? 'Änderungen aus der Datei' : 'Nichts Neues in der Datei'}</h2><div class="scroll">
 ${r.loop ? `<p class="warn">So geht es nicht: ${esc(nm(r.loop))} wäre damit Vorfahre von sich selbst. Bitte prüfe die Zuordnungen und die Eltern.</p>` : ''}
 ${r.crowded.map(c => `<p class="warn">${esc(nm(c.id))} hätte mehr als zwei Eltern. ${esc(listed(D['people/' + c.id].parents.map(nm)))} bleiben eingetragen, die Verbindung zu ${esc(listed(c.lost.map(nm)))} entfällt.</p>`).join('')}
 ${base ? '' : `<p>Aus dieser Datei geht nicht hervor, welcher Stand geteilt wurde. Lücken werden ergänzt, bei Unterschieden entscheidest du. Gelöschtes wird nicht erkannt.</p>`}
-${r.conflicts.length ? `<h3>Unterschiedliche Angaben</h3><p>${base ? 'Hier haben beide Seiten etwas geändert. ' : ''}Vorausgewählt ist deine Angabe.</p>${r.conflicts.map((c, n) => choice(n, c.key, nm(c.id) + (c.mate ? ' und ' + nm(c.mate) : '') + ': ' + FNAME[c.field], {...c, a: c.a || 'leer', other: c.other || 'leer'}, 'Dein Stammbaum', 'Datei', mg.pick[c.key])).join('')}` : ''}
-${r.gone.length ? `<h3>In der Datei gelöscht</h3>${r.gone.map(g => yes(g.key, `${nm(g.id)} auch hier löschen`, [factsIn(A, g.id), g.changed && 'von dir inzwischen geändert'].filter(Boolean).join(', '))).join('')}` : ''}
+${r.conflicts.length ? `<h3>Unterschiedliche Angaben</h3><p>${base ? 'Hier haben beide Seiten etwas geändert. ' : ''}Vorausgewählt ist deine Angabe.</p>${r.conflicts.map((c, n) => choice(n, c.key, nm(c.id) + (c.mate ? ' und ' + nm(c.mate) : '') + ': ' + FNAME[c.field], {...c, a: c.a || 'leer', other: c.other || 'leer'}, 'Dein Stammbaum', mg.cloud ? 'Google Drive' : 'Datei', mg.pick[c.key])).join('')}` : ''}
+${r.gone.length ? `<h3>In der ${mg.cloud ? 'gemeinsamen ' : ''}Datei gelöscht</h3>${r.gone.map(g => yes(g.key, `${nm(g.id)} auch hier löschen`, [factsIn(A, g.id), g.changed && 'von dir inzwischen geändert'].filter(Boolean).join(', '))).join('')}` : ''}
 ${r.back.length ? `<h3>Von dir gelöscht, in der Datei geändert</h3>${r.back.map(g => yes(g.key, `${nameIn(B, g.id)} wieder aufnehmen`, factsIn(B, g.id))).join('')}` : ''}
 ${list.length ? '' : `<p class="gap">${ask ? 'Sonst ändert sich nichts.' : `Alles aus der Datei steht schon in „${esc(treeName(A))}“.`}</p>`}
 ${pack('Neue Personen', some('new'), line)}${pack('Geänderte Personen', some('edit'), line)}${pack('Wird gelöscht', some('gone'), line)}</div>
-<div class="foot">${list.length || ask ? `<button class="main" data-syok ${r.loop ? 'disabled' : ''}>${list.length ? 'Übernehmen' : 'Fertig'}</button><button data-mback>Zuordnung</button><button data-mx>Abbrechen</button>` : `<button class="main" data-syok>Schließen</button>${known ? '' : '<button data-mback>Zuordnung</button>'}`}</div>`;
+<div class="foot">${list.length || ask ? `<button class="main" data-syok ${r.loop ? 'disabled' : ''}>${list.length ? 'Übernehmen' : 'Fertig'}</button>${mg.cloud ? '' : '<button data-mback>Zuordnung</button>'}<button data-mx>Abbrechen</button>` : `<button class="main" data-syok>Schließen</button>${known ? '' : '<button data-mback>Zuordnung</button>'}`}</div>`;
 }
 function doSync() {
+  if (mg.cloud) return decided(mg);
   const {result: D, A, B, list} = mg, c = {}, n = k => list.filter(x => x.kind === k).length; D['meta/sync'] = SYNC.joined(A['meta/sync'], B, Date.now());
   for (const k of new Set([...Object.keys(docs()), ...Object.keys(D)])) if (!same(docs()[k], D[k])) c[k] = D[k] ?? null;
   dlg.close(); if (!list.length) { own['meta/sync'] = D['meta/sync']; if (linkable()) saveTree(); return; } // nur die Geschichte merken
@@ -670,6 +672,7 @@ async function writeUrl() {
 async function openUrl() {
   const h = location.hash.slice(1), known = trees().find(t => t.id === history.state?.tree); urlOn = false; clearTimeout(urlTimer); urlRun++;
   if (known) { if (known.id !== tree) openTree(known.id); }
+  else if (h.startsWith(FILE_PRE) && /^[\w-]{10,200}$/.test(h.slice(FILE_PRE.length))) { const id = h.slice(FILE_PRE.length), c = cons().find(c => c.id === id), t = c && Object.keys(c.trees).find(t => trees().some(x => x.id === t)); if (!cloudOn()) toast('Google Drive ist auf dieser Seite nicht eingerichtet.'); else if (t) openTree(t); else cloudMenu(id); }
   else if (h.startsWith(LINK.PRE)) try {
     const d = await LINK.decode(h);
     if (count(d.docs)) { flush(); const old = trees().find(t => t.src === h || LINK.equal(treeDocs(t.id), d.docs));
@@ -705,7 +708,7 @@ drops.forEach(d => { d.firstElementChild.onclick = () => { document.querySelecto
 document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; const g = b.closest('.g'), l = g.querySelector('[id$="-last"]'), m = g.querySelector('[id$="-maiden"]'); m.value = l.value.trim(); if (m.id === 'f-maiden') saveForm(); if (!e.detail) l.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (!b) return; const box = b.closest('.sex'), i = box.querySelector('input'); i.value = i.value === b.dataset.sex ? '' : b.dataset.sex; syncSex(box); if (i.id === 'f-sex') saveForm(); });
 document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#exp')) menu(null); if (!e.target.closest('#treebox')) treePop(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; treePop(false); flush();
-  if (f === 'demo') setDemo(true); else if (f === 'import') { wantMerge = false; if (canEdit()) $('up').click(); } else if (f === 'bundle') startBundle(); else if (!people().length) toast('Der Stammbaum ist noch leer.');
+  if (f === 'demo') setDemo(true); else if (f === 'import') { wantMerge = false; if (canEdit()) $('up').click(); } else if (f === 'bundle') startBundle(); else if (f === 'drive') { if (demo) setDemo(false); cloudMenu(); } else if (!people().length) toast('Der Stammbaum ist noch leer.');
   else if (f === 'merge') startMerge(); else if (f === 'link') shareLink().catch(() => toast('Der Link konnte nicht erstellt werden.'));
   else if (f === 'clear') confirmBox('Alle Personen löschen?', `${people().length} Personen und ihre Verbindungen werden entfernt. Rückgängig geht nur, solange diese Seite offen ist.`, [['Alle löschen', () => { sel = null; commit(Object.fromEntries(Object.keys(docs()).filter(k => !k.startsWith('meta/')).map(k => [k, null]))); panel(); }]]);
   else save(f).catch(x => { if (x?.code !== 'declined') toast('Die Datei konnte nicht gespeichert werden.'); }); });
@@ -734,6 +737,100 @@ svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', en
 svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0015)), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
 let size = 0; const ro = new ResizeObserver(() => { const w = svg.clientWidth; if (!size && w) { fitted = false; render(); } else if (w && !$('start').hidden) render(); size = w; }); ro.observe(svg);
 document.fonts?.ready.then(() => { if (L) render(); });
+
+// ---- Google Drive: gemeinsame Dateien (Abgleich in drive.js) ----
+// stammbaum:drive = [Verbindung], stammbaum:drive-user = zuletzt angemeldete Adresse
+const cloudOn = () => alone && !db && !!GOOGLE.client && !!GOOGLE.key, FILE_PRE = 'drive.';
+const cons = () => { const l = read('stammbaum:drive'); return Array.isArray(l) ? l.filter(c => c?.id && c.trees && Array.isArray(c.off) && Array.isArray(c.out) && Array.isArray(c.links)) : []; };
+const keepCon = c => { const l = cons(); return write('stammbaum:drive', l.some(x => x.id === c.id) ? l.map(x => x.id === c.id ? c : x) : [...l, c]); };
+const conOf = t => cons().find(c => t in c.trees);
+const cloudState = {}; // Datei -> {state, ask}
+let cloudTimer = 0, cloudBusy = false, cloudDlg = null, turnOf = Promise.resolve();
+const alone1 = fn => { const run = () => navigator.locks ? navigator.locks.request('stammbaum-drive', fn) : fn(), p = turnOf.then(run, run); turnOf = p.catch(() => {}); return p; }; // immer nur ein Abgleich, auch über mehrere Tabs
+const CLOUD = {login: ['Nicht bei Google angemeldet, Änderungen bleiben vorerst hier', 'Anmelden'], ask: ['Unterschiede zu Google Drive', 'Entscheiden'], offline: ['Google Drive nicht erreichbar, Änderungen bleiben vorerst hier', 'Erneut versuchen'],
+  gone: ['Datei in Google Drive nicht gefunden', 'Ansehen'], bad: ['Datei in Google Drive ist nicht lesbar', 'Ansehen'], full: ['Google-Speicher ist voll', 'Erneut versuchen'], setup: ['Google Drive ist noch nicht fertig eingerichtet', 'Ansehen'], readonly: ['Google Drive: nur Leserechte, Änderungen bleiben hier'], ok: ['In Google Drive gespeichert'], local: ['Browserspeicher ist voll', 'Ansehen']};
+const WHY = {denied: 'Die Anmeldung wurde abgelehnt.', closed: 'Die Anmeldung wurde abgebrochen.', blocked: 'Der Browser hat das Google-Fenster blockiert. Bitte erlaube Pop-ups für diese Seite.', scope: 'Ohne die Erlaubnis für Drive-Dateien geht es nicht. Bitte setze bei der Anmeldung das Häkchen.', offline: 'Google ist gerade nicht erreichbar.', login: 'Bitte melde dich bei Google an.',
+  gone: 'Die Datei wurde nicht gefunden. Vielleicht wurde sie gelöscht, nicht für dich freigegeben, oder du bist mit einem anderen Google-Konto angemeldet.', bad: 'Diese Datei wurde nicht über Google Drive hier angelegt oder ist beschädigt. Eine normale Sicherung lädst du herunter, öffnest sie über „Datei öffnen“ und legst sie dann neu in Google Drive an.', full: 'Der Google-Speicher ist voll.', setup: 'Im Google-Projekt dieser Seite ist die Google Drive API noch nicht eingeschaltet.'};
+const setDocs = (t, d) => { if (t === tree) { own = d; past = []; future = []; cut = null; } if (!putTree(t, d)) throw Object.assign(new Error('local'), {kind: 'local'}); };
+function redraw() { if (demo) return; render(); const e = document.activeElement, id = aside.contains(e) && e.id, pos = id && e.selectionStart; panel(); if (id && $(id)) { $(id).focus({preventScroll: true}); try { $(id).setSelectionRange(pos, pos); } catch {} } }
+const toDocs = j => { const d = readPlain(j), o = d.title ? {'meta/tree': {title: d.title}} : {}; for (const k in d.people) o['people/' + k] = d.people[k]; for (const u of d.unions) o[ukey(u.a, u.b)] = u; return o; };
+const store = {uid, read: toDocs, keep: keepCon, groups: () => groups(), has: t => t === tree ? !isEmpty(own) || trees().some(x => x.id === t) : trees().some(x => x.id === t),
+  file: d => { const f = asFile(d); delete f.sync; return f; }, docs: t => JSON.parse(JSON.stringify(t === tree ? own : treeDocs(t))), setGroups: g => write('stammbaum:links', g), // Kopie: der Abgleich vergleicht später damit
+  calm: () => { if (dlg.open && !cloudDlg) throw Object.assign(new Error('busy'), {kind: 'busy'}); if (!demo) flush(); }, // offenes Fenster arbeitet noch mit dem alten Stand
+  put(t, d) { const was = store.has(t) ? store.docs(t) : {}; const old = was['meta/sync']; if (old) d = {...d, 'meta/sync': old}; setDocs(t, d); store.moved = true;
+    for (const k in d) if (k.startsWith('people/') && was[k]) mirrorAll(t, k.slice(7), was[k], d[k]); }};
+function mirrorAll(from, id, old, now) { const ch = LINKS.changes(old, now); if (!Object.keys(ch).length) return;
+  for (const m of LINKS.others(groups(), {t: from, p: id})) { if (m.t === from || !store.has(m.t)) continue; const d = store.docs(m.t), k = 'people/' + m.p; if (d[k]) { d[k] = LINKS.put(d[k], ch); setDocs(m.t, d); } } }
+const cycle = id => alone1(async () => { // ein Abgleich dieser Datei
+  const c = cons().find(c => c.id === id); if (!c) return null; let r; store.moved = false; const names = Object.keys(c.trees);
+  try { if (!DRIVE.token()) throw {kind: 'login'}; r = await DRIVE.cycle(c, DRIVE.api, store); }
+  catch (e) { if (e.kind === 'busy') { cloudSoon(3000); r = cloudState[id] || {state: 'ok'}; } else { if (!e.kind) console.error(e); r = {state: e.kind || 'offline'}; } }
+  const left = names.filter(t => !(t in c.trees) && store.has(t)); if (r.state === 'ok' && left.length) toast(`${listed(left.map(t => `„${treeName(store.docs(t))}“`))} wurde aus der gemeinsamen Datei genommen. Hier bleibt der Stammbaum erhalten.`);
+  cloudState[id] = r; if (store.moved) redraw(); status(); return r;
+});
+async function cloudSync() { clearTimeout(cloudTimer); if (!cloudOn()) return; if (cloudBusy) return cloudSoon(); if (dlg.open && !cloudDlg) return cloudSoon(3000); cloudBusy = true; try { for (const c of cons()) await cycle(c.id); } finally { cloudBusy = false; status(); } }
+function cloudSoon(ms = 2500) { if (!cloudOn()) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudSync, ms); }
+onWrite = k => { if (/^stammbaum:(t:|links$)/.test(k) && cloudOn() && cons().length) cloudSoon(); };
+function cloudStatus(s) { // true: der geöffnete Stammbaum liegt in Drive
+  if (!cloudOn() || demo) return false; const c = conOf(tree); if (!c) return false; const st = DRIVE.token() ? cloudState[c.id]?.state : 'login', dirty = (!st || st === 'ok') && DRIVE.dirty(c, store);
+  const [t, b] = !st || dirty ? ['Wird mit Google Drive abgeglichen …'] : CLOUD[st] || CLOUD.offline; s.textContent = t; s.hidden = false; s.classList.toggle('ask', !!b);
+  if (b) { const e = document.createElement('button'); e.textContent = b; e.onclick = () => st === 'login' ? cloudLogin(true) : st === 'ask' ? decide(c.id) : b === 'Ansehen' ? cloudMenu() : cloudSync(); s.append(e); } return true;
+}
+async function cloudLogin(quick) { // direkt nach einem Klick aufrufen
+  try { await DRIVE.login(GOOGLE.client, read('stammbaum:drive-user') || ''); DRIVE.api.user().then(u => { if (u) write('stammbaum:drive-user', u); if (cloudDlg) cloudView(); }).catch(() => {}); if (quick) await cloudSync(); return true; }
+  catch (e) { toast(WHY[e.kind] || WHY.offline); return false; }
+}
+// Bei Gegensätzen: dieselbe Übersicht wie beim Übernehmen einer Datei
+async function decide(id) {
+  const r = await cycle(id), q = r?.ask?.[0]; if (!q) return r && r.state !== 'ok' && toast(WHY[r.state] || 'Das hat gerade nicht geklappt.');
+  if (q.id !== tree || demo) openTree(q.id); flush(); const A = store.docs(q.id), twins = SYNC.twins(A, q.B);
+  mg = {file: true, cloud: id, A, B: q.B, twins, pairs: {...twins}, seen: [], pick: q.pick, base: q.sig, step: 2}; mergeView(); dlg.classList.add('big'); dlg.showModal();
+}
+function decided({cloud, B, result: D}) { const c = {}, t = tree; for (const k of new Set([...Object.keys(own), ...Object.keys(D)])) if (!same(own[k], D[k])) c[k] = D[k] ?? null;
+  dlg.close(); if (Object.keys(c).length) { mode = 'all'; commit(c); panel(); }
+  alone1(async () => { const x = cons().find(x => x.id === cloud); if (x) { x.trees[t] = SYNC.sign(B); keepCon(x); } }).then(cloudSync); }
+
+function cloudMenu(file) { flush(); if (dlg.open) dlg.close(); const free = trees().filter(t => t.n > 0 && !conOf(t.id)), near = LINKS.near(groups(), tree); cloudDlg = {file, on: new Set(free.filter(t => near.has(t.id)).map(t => t.id))}; DRIVE.prepare().catch(() => {}); cloudView(); dlg.classList.add('big'); dlg.showModal(); }
+function cloudView() {
+  const on = !!DRIVE.token(), l = trees(), free = l.filter(t => t.n > 0 && !conOf(t.id)), user = read('stammbaum:drive-user'), {on: sel1, file, busy} = cloudDlg, off = busy ? 'disabled' : '', nm = t => l.find(x => x.id === t)?.name, tick = [...sel1].filter(t => free.some(x => x.id === t)).length;
+  if (!on) { dlg.innerHTML = file ? `<h2>Gemeinsamer Stammbaum</h2><p>Dieser Link führt zu einem Stammbaum in Google Drive. Melde dich mit dem Google-Konto an, für das er freigegeben ist, und wähle dann die Datei aus.</p>` : `<h2>Google Drive</h2><p>Stammbäume in Google Drive speichern und gemeinsam bearbeiten. Nach der Anmeldung sieht diese Seite nur die Dateien, die du hier anlegst oder auswählst, nicht dein übriges Drive.</p>`;
+    dlg.innerHTML += `<div class="foot"><button class="main" data-cl="login" ${off}>Bei Google anmelden</button><button data-mx>Abbrechen</button></div>`; return; }
+  dlg.innerHTML = `<h2>${file ? 'Gemeinsamer Stammbaum' : 'Google Drive'}</h2>${user ? `<p>Angemeldet als ${esc(user)}</p>` : ''}${file ? `<p>Google zeigt dir gleich die geteilte Datei. Mit der Auswahl erlaubst du dieser Seite, sie zu bearbeiten.</p><div class="foot"><button class="main" data-cl="pick" ${off}>Datei auswählen</button><button data-mx>Abbrechen</button></div>` : `<div class="scroll">
+${cons().map(c => { const st = cloudState[c.id]?.state, ids = Object.keys(c.trees).filter(nm); return `<section class="cloud"><h3>${esc(c.name || 'Datei')}</h3>${CLOUD[st] && st !== 'ok' ? `<p class="warn">${esc(WHY[st] || CLOUD[st][0])}</p>` : ''}
+${ids.map(t => `<div class="rel"><button class="n" data-tree1="${esc(t)}">${esc(nm(t))}<small>${many(+l.find(x => x.id === t).n || 0)}</small></button>${ids.length + c.off.length > 1 && c.edit ? `<button class="icon" data-cl="out" data-c="${esc(c.id)}" data-t="${esc(t)}" aria-label="${esc(nm(t))} aus der Datei nehmen" title="Aus der Datei nehmen" ${off}>${BIN}</button>` : ''}</div>`).join('')}
+<div class="foot"><button data-cl="link" data-c="${esc(c.id)}">Link für andere kopieren</button>${/^https:\/\/(drive|docs)\.google\.com\//.test(c.link) ? `<a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">In Drive öffnen</a>` : ''}${c.off.length ? `<button data-cl="back" data-c="${esc(c.id)}" ${off}>Hier gelöschte zurückholen (${c.off.length})</button>` : ''}<button data-cl="cut" data-c="${esc(c.id)}" ${off}>Trennen</button></div></section>`; }).join('')}
+${cons().length ? '<p class="gap">Zum Freigeben die Datei in Drive öffnen und dort die Personen als „Mitbearbeiter“ einladen, oder sie in einen gemeinsamen Ordner verschieben. Danach schickst du ihnen den Link.</p>' : ''}
+${free.length ? `<h3>Noch nicht in Google Drive</h3>${free.map(t => `<label class="tick part"><input type="checkbox" data-cu="${esc(t.id)}" ${sel1.has(t.id) ? 'checked' : ''}><span>${esc(t.name)}<small>${many(+t.n || 0)}</small></span></label>`).join('')}<p>Stammbäume in derselben Datei behalten ihre Verknüpfungen. Wer Zugriff auf die Datei hat, sieht alle darin.</p>
+<div class="foot"><button class="${cons().length ? '' : 'main'}" data-cl="new" ${tick ? off : 'disabled'}>Neue Datei in Drive anlegen</button>${cons().filter(c => c.edit).map(c => `<button data-cl="add" data-c="${esc(c.id)}" ${tick ? off : 'disabled'}>Zu „${esc(c.name)}“ hinzufügen</button>`).join('')}</div>` : ''}</div>
+<div class="foot"><button data-cl="pick" ${off}>Datei aus Drive öffnen</button><button data-mx>Schließen</button></div>`}`;
+}
+async function connect(id) { // ausgewählte Datei öffnen
+  const had = cons().some(c => c.id === id); if (!had) keepCon(DRIVE.connection(id)); const before = new Set(trees().map(t => t.id)), r = await cycle(id), c = cons().find(c => c.id === id), t = Object.keys(c.trees).find(t => !before.has(t)) || Object.keys(c.trees)[0];
+  if (!['ok', 'ask', 'readonly'].includes(r.state)) { if (!had) { write('stammbaum:drive', cons().filter(c => c.id !== id)); delete cloudState[id]; } toast(WHY[r.state] || 'Die Datei konnte nicht geöffnet werden.'); return false; }
+  if (t) openTree(t); if (dlg.open) dlg.close(); if (r.state === 'ask') await decide(id); else toast(`„${c.name}“ ist verbunden. Änderungen werden automatisch abgeglichen.`); return true;
+}
+function safeIds(t) { // ältere Stammbäume aus Links haben keine eindeutigen Personen-IDs
+  const d = store.docs(t); if (Object.keys(d).filter(k => k.startsWith('people/')).every(k => SYNC.KEEP.test(k.slice(7)))) return; const f = asFile(d), {docs: n, ids} = fresh(f, true); for (const k in d) if (k.startsWith('meta/') && k !== 'meta/sync') n[k] = d[k];
+  write('stammbaum:links', groups().map(g => g.map(m => m.t === t ? {...m, p: ids[m.p]} : m).filter(m => m.p))); if (t === tree) { sel = ids[sel] || null; root = ids[root] || null; if (!root) mode = 'all'; } setDocs(t, n); redraw();
+}
+const instead = f => { dlg.close(); cloudDlg = null; f(); }; // Rückfrage an Stelle der Übersicht
+const cloudActs = {
+  login: async () => { if (!await cloudLogin()) return; const f = cloudDlg?.file; if (f) try { await DRIVE.api.meta(f); return connect(f); } catch {} cloudSync().then(() => { if (cloudDlg) cloudView(); }); }, // schon freigeschaltet: gleich öffnen
+  pick: async () => { const f = cloudDlg.file; dlg.close(); const id = await DRIVE.pick(GOOGLE, f); if (id) await connect(id); },
+  new: async () => { const ids = trees().map(t => t.id).filter(t => cloudDlg.on.has(t) && !conOf(t)); ids.forEach(safeIds); const c = DRIVE.connection('', ids), nm = treeName(store.docs(ids[0])); 
+    const m = await DRIVE.api.create((/^Stammb/.test(nm) ? nm : 'Stammbaum ' + nm) + '.json', DRIVE.write(c, store)); Object.assign(c, {id: m.id, name: m.name, link: m.webViewLink || ''}); keepCon(c); await cycle(c.id); toast(`„${m.name}“ liegt jetzt in deinem Google Drive.`); },
+  add: async id => { const ids = [...cloudDlg.on].filter(t => !conOf(t)); ids.forEach(safeIds); await alone1(async () => { const c = cons().find(c => c.id === id); for (const t of ids) { c.trees[t] = null; c.off = c.off.filter(x => x !== t); c.out = c.out.filter(x => x !== t); } keepCon(c); }); await cycle(id); },
+  back: async id => { await alone1(async () => { const c = cons().find(c => c.id === id); c.off = []; c.rev = null; keepCon(c); }); await cycle(id); },
+  link: async id => { const u = location.origin + location.pathname + '#' + FILE_PRE + id; try { await navigator.clipboard.writeText(u); toast('Link kopiert. Er funktioniert nur für Personen, denen du die Datei in Drive freigegeben hast.'); } catch { prompt('Link für andere', u); } },
+  cut: id => instead(() => confirmBox('Verbindung trennen?', 'Die Datei in Google Drive und die Stammbäume hier bleiben erhalten. Änderungen werden dann nicht mehr abgeglichen.', [['Trennen', () => alone1(async () => { write('stammbaum:drive', cons().filter(c => c.id !== id)); delete cloudState[id]; status(); })]])),
+  out: (id, t) => instead(() => confirmBox(`„${treeName(store.docs(t))}“ aus der Datei nehmen?`, 'Der Stammbaum wird dann nicht mehr geteilt. Wer ihn schon geöffnet hat, behält seine Kopie, auch du.', [['Herausnehmen', () => alone1(async () => { const c = cons().find(c => c.id === id); if (c && t in c.trees) { delete c.trees[t]; c.out.push(t); keepCon(c); } }).then(cloudSync)]]))
+};
+dlg.addEventListener('close', () => { if (!dlg.open) cloudDlg = null; });
+dlg.addEventListener('change', e => { const t = e.target.dataset.cu; if (!cloudDlg || !t) return; e.target.checked ? cloudDlg.on.add(t) : cloudDlg.on.delete(t); const s = dlg.querySelector('.scroll').scrollTop; cloudView(); dlg.querySelector('.scroll').scrollTop = s; [...dlg.querySelectorAll('[data-cu]')].find(x => x.dataset.cu === t)?.focus({preventScroll: true}); });
+dlg.addEventListener('click', async e => { const b = e.target.closest('button'), d = b?.dataset; if (!cloudDlg || !d) return; if (d.tree1) return openTree(d.tree1); if (!d.cl || cloudDlg.busy) return; const mine = cloudDlg; mine.busy = d.cl !== 'link'; if (mine.busy) dlg.querySelectorAll('[data-cl]').forEach(x => { x.disabled = true; });
+  try { await cloudActs[d.cl](d.c, d.t); } catch (x) { if (!x.kind) console.error(x); toast(WHY[x.kind] || 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.'); } mine.busy = false; if (cloudDlg === mine) cloudView(); });
+if (alone) { document.querySelector('[data-f=drive]').hidden = !cloudOn(); if (cloudOn()) { const wake = () => { if (document.visibilityState === 'visible' && cons().length) { if (DRIVE.token()) cloudSoon(300); else { DRIVE.prepare().catch(() => {}); status(); } } }; document.addEventListener('visibilitychange', wake); addEventListener('online', wake); setInterval(() => { if (document.visibilityState === 'visible' && cons().length) DRIVE.token() ? cloudSync() : status(); }, 20000); setTimeout(wake, 500);
+  addEventListener('beforeunload', e => { const c = conOf(tree); if (c && c.edit && DRIVE.token() && !demo && DRIVE.dirty(c, store) && cloudState[c.id]?.state !== 'ask') { cloudSync(); e.preventDefault(); } }); } }
 
 const hot = window.claude?.hot;
 hot?.snapshot(() => { flush(); return {sel, kin, root, mode, demo, view, past: past.slice(-30), future: future.slice(-30), ask: asked && {...asked, v: vals()}, s: ['s-first', 's-last', 's-born', 's-maiden'].map(i => $(i).value)}; });
