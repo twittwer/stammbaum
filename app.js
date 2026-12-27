@@ -9,7 +9,7 @@ const typeOptions = on => Object.entries(TYPES).map(([k, t]) => `<option value="
 const SEXES = [['f', 'weiblich', '<circle cx="12" cy="8.5" r="5.5"/><path d="M12 14v8M8.5 18.5h7"/>'], ['m', 'männlich', '<circle cx="9.5" cy="14.5" r="5.5"/><path d="M13.5 10.5 21 3M15.5 3H21v5.5"/>'],
   ['x', 'divers', '<circle cx="12" cy="12" r="4"/><path d="M12 16v6.5M9.5 19.8h5M15 9l5.5-5.5M16.5 3.5h4v4M9 9 3.5 3.5M7.5 3.5h-4v4M5 8l3-3"/>']];
 // Knopf im Feld Geburtsname; per CSS nur sichtbar, solange es leer und ein Nachname da ist
-const COPY = '<button type="button" class="copy" data-copy aria-label="Nachnamen als Geburtsnamen übernehmen" title="Nachnamen als Geburtsnamen übernehmen"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></svg></button>';
+const COPY = '<button type="button" class="copy" data-copy aria-label="Nachnamen als Geburtsnamen übernehmen" title="Nachnamen als Geburtsnamen übernehmen"><svg viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M16 4h2a2 2 0 0 1 2 2v4"/><path d="M21 14H11"/><path d="m15 10-4 4 4 4"/></svg></button>';
 const sexField = (id, v, off = '') => `<div class="sex" role="group" aria-label="Geschlecht">Geschlecht<input type="hidden" id="${id}" value="${esc(v)}"><div>${SEXES.map(([k, t, d]) => `<button type="button" data-sex="${k}" aria-pressed="${k === v}" aria-label="${t}" title="${t}" ${off}><svg viewBox="0 0 24 24">${d}</svg></button>`).join('')}</div></div>`;
 const syncSex = box => { const v = box.querySelector('input').value; box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sex === v)); };
 
