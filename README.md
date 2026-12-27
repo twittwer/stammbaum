@@ -8,6 +8,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
 - Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen
+- Eine geteilte und bearbeitete Datei wieder in den eigenen Stammbaum übernehmen, auch wenn beide Seiten weitergearbeitet haben
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM, mehrere Stammbäume samt Verknüpfungen in einer JSON-Datei
@@ -23,6 +24,10 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 
 Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Export“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um. Verknüpfungen zwischen Stammbäumen gibt es nur in diesem Browser, sie stecken weder im Link noch in der Sicherung eines einzelnen Stammbaums. „Mehrere Stammbäume (JSON)“ im Export nimmt sie mit.
 
+## Gemeinsam arbeiten
+
+„Sicherung (JSON)“ verschicken, die andere Person öffnet und bearbeitet sie hier im Browser und schickt ihre Sicherung zurück. Beim Öffnen wird sie erkannt und angeboten, die Änderungen zu übernehmen. Nur was beide Seiten geändert haben oder was gelöscht wurde, muss entschieden werden. Dafür enthält die Datei Prüfsummen des zuletzt gemeinsamen Stands. Links und GEDCOM enthalten sie nicht, dort läuft der Abgleich über Namen und Daten.
+
 ## Entwicklung
 
 Kein Build-Schritt, keine Abhängigkeiten: `index.html` im Browser öffnen.
@@ -34,6 +39,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `kinship.js`: Verwandtschaftsbezeichnungen (Test: `node --test`)
 - `merge.js`: Zusammenführen und Abtrennen (reine Funktionen)
 - `links.js`: Verknüpfte Personen (reine Funktionen)
+- `sync.js`: Bearbeitete Datei übernehmen (Drei-Wege-Abgleich mit dem zuletzt gemeinsamen Stand, reine Funktionen)
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
 - `fonts/`: Alegreya Sans, SIL Open Font License

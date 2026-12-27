@@ -110,6 +110,6 @@ const MERGE = (() => {
       else rest[k] = d; }
     return {part, rest};
   }
-  return {suggest, blend, merge, branches, split};
+  return {open, join, loop, suggest, blend, merge, branches, split};
 })();
 if (typeof module !== 'undefined') module.exports = MERGE;

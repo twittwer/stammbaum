@@ -354,30 +354,31 @@ aside.addEventListener('change', e => { if (e.target.dataset.part) { e.target.ch
 let mg = null; // {id, A, B, pairs: {b: a}, seen: Vorschläge in fester Reihenfolge, pick, step, title}
 const nameIn = (D, i) => { const p = D['people/' + i]; return [p.first || p.nick, p.last].filter(Boolean).join(' ') || 'Ohne Namen'; };
 const factsIn = (D, i) => { const p = D['people/' + i], ps = (p.parents || []).filter(q => D['people/' + q]).map(q => D['people/' + q].first || nameIn(D, q)); return [p.first && p.nick && `„${p.nick}“`, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden, life(p), ps.length && 'Kind von ' + listed(ps)].filter(Boolean).join(', '); };
-const FNAME = {first: 'Vorname', nick: 'Spitzname', last: 'Nachname', maiden: 'Geburtsname', sex: 'Geschlecht', born: 'Geboren', bornAt: 'Geburtsort', died: 'Gestorben', diedAt: 'Sterbeort', job: 'Beruf', type: 'Beziehung'};
+const FNAME = {first: 'Vorname', nick: 'Spitzname', last: 'Nachname', maiden: 'Geburtsname', sex: 'Geschlecht', born: 'Geboren', bornAt: 'Geburtsort', died: 'Gestorben', diedAt: 'Sterbeort', job: 'Beruf', note: 'Notizen', type: 'Beziehung'};
 const word = (f, v) => f === 'sex' ? SEXES.find(s => s[0] === v)?.[1] || v : f === 'type' ? TYPES[v] || v : v;
 const choice = (n, key, title, c, a, b, on) => `<fieldset><legend>${esc(title)}</legend>${[['a', c.a, a], ['b', c.other, b]].map(([k, v, t]) => `<label class="tick"><input type="radio" name="m${n}" data-pick="${esc(key)}" value="${k}" ${(on || 'a') === k ? 'checked' : ''}><span>${esc(word(c.field, v))}<small>${esc(t)}</small></span></label>`).join('')}</fieldset>`;
 function startMerge() {
   const l = trees().filter(t => t.id !== tree && t.n > 0); asked = null;
-  if (!l.length) { dlg.innerHTML = '<h2>Stammbäume zusammenführen</h2><p>Dafür brauchst du einen zweiten Stammbaum mit mindestens einer Person. Lege ihn im Menü am Titel an oder öffne dort eine Datei.</p><div class="foot"><button class="main" data-mx>Verstanden</button></div>'; mg = null; return dlg.showModal(); }
+  if (!l.length) { dlg.innerHTML = '<h2>Stammbäume zusammenführen</h2><p>Dafür brauchst du einen zweiten Stammbaum mit mindestens einer Person. Oder du öffnest eine Datei, zum Beispiel eine bearbeitete Kopie dieses Stammbaums.</p><div class="foot"><button class="main" data-mfile>Datei öffnen</button><button data-mx>Abbrechen</button></div>'; mg = null; return dlg.showModal(); }
   mg = {A: JSON.parse(JSON.stringify(docs())), l}; mergeWith(l[0].id); dlg.classList.add('big'); dlg.showModal();
 }
 function mergeWith(id) { Object.assign(mg, {id, B: treeDocs(id), pairs: {}, seen: [], pick: {}, step: 1, title: null}); mergeView(); }
 function mergeView() {
   const {A, B, pairs} = mg, a = treeName(A), b = treeName(B), top = dlg.querySelector('.scroll')?.scrollTop || 0, foc = document.activeElement?.dataset?.pair;
-  if (mg.step === 1) {
+  if (mg.step === 1) { const known = mg.file ? Object.keys(mg.twins).length : 0;
     const now = MERGE.suggest(A, B, pairs, new Set(groups().flatMap(g => { const x = g.find(m => m.t === tree), y = g.find(m => m.t === mg.id); return x && y ? [y.p + '|' + x.p] : []; }))), key = o => o.b + '|' + o.a, by = new Map(now.map(o => [key(o), o])), had = new Set(mg.seen.map(key));
     mg.seen = mg.seen.map(o => by.get(key(o)) || o).concat(now.filter(o => !had.has(key(o)))); mg.sure = now.filter(o => o.sure);
     const used = new Set(Object.values(pairs)), n = Object.keys(pairs).length, on = o => pairs[o.b] === o.a;
-    const rows = mg.seen.filter(o => on(o) || (!pairs[o.b] && !used.has(o.a)));
+    const rows = mg.seen.filter(o => (on(o) && !(mg.file && mg.twins[o.b])) || (!pairs[o.b] && !used.has(o.a)));
     const opts = (D, gone) => Object.keys(D).filter(k => k.startsWith('people/')).map(k => k.slice(7)).filter(i => !gone(i)).map(i => [nameIn(D, i) + (life(D['people/' + i]) ? ', ' + life(D['people/' + i]) : ''), i]).sort((x, y) => x[0].localeCompare(y[0], 'de')).map(([t, i]) => `<option value="${esc(i)}">${esc(t)}</option>`).join('');
-    dlg.innerHTML = `<h2>Stammbäume zusammenführen</h2><div class="scroll"><p>Aus „${esc(a)}“ und einem zweiten entsteht ein neuer Stammbaum. Beide bleiben erhalten.</p>
-<label class="gap">Zweiter Stammbaum<select id="m-tree">${mg.l.map(t => `<option value="${esc(t.id)}" ${t.id === mg.id ? 'selected' : ''}>${esc(t.name)} (${many(+t.n || 0)})</option>`).join('')}</select></label>
+    dlg.innerHTML = `<h2>Stammbäume zusammenführen</h2><div class="scroll">${mg.file ? `<p>Die Datei wird in „${esc(a)}“ übernommen.${known ? ` ${known === 1 ? 'Eine Person wurde' : known + ' Personen wurden'} sicher wiedererkannt. Bei den folgenden ist es nur wahrscheinlich.` : ''} Was du nicht bestätigst, kommt als neue Person dazu.</p>` : `<p>Aus „${esc(a)}“ und einem zweiten entsteht ein neuer Stammbaum. Beide bleiben erhalten.</p>
+<label class="gap">Zweiter Stammbaum<select id="m-tree">${mg.l.map(t => `<option value="${esc(t.id)}" ${t.id === mg.id ? 'selected' : ''}>${esc(t.name)} (${many(+t.n || 0)})</option>`).join('')}</select></label><button class="gap" data-mfile>Stattdessen eine Datei öffnen</button>`}
 <h3>Wer ist dieselbe Person?</h3>${mg.sure.length > 1 ? `<button data-msure>Alle ${mg.sure.length} eindeutigen bestätigen</button>` : ''}
-${rows.map(o => `<label class="tick part"><input type="checkbox" data-pair="${esc(key(o))}" ${on(o) ? 'checked' : ''}><span>${esc(nameIn(A, o.a))}<small>Hier: ${esc(factsIn(A, o.a) || 'keine weiteren Angaben')}</small><small>Dort: ${esc([nameIn(B, o.b), factsIn(B, o.b)].filter(Boolean).join(', '))}</small><small>${o.why.length ? 'Gleich: ' + esc(o.why.join(', ')) : 'Von dir zugeordnet'}</small></span></label>`).join('') || '<p>Es wurden keine gleichen Personen gefunden. Du kannst sie unten selbst zuordnen.</p>'}
-<h3>Selbst zuordnen</h3><div class="g"><label>In „${esc(a)}“<select id="m-a"><option value="">Auswählen</option>${opts(A, i => used.has(i))}</select></label><label>In „${esc(b)}“<select id="m-b"><option value="">Auswählen</option>${opts(B, i => pairs[i])}</select></label></div><button class="gap" data-madd>Als dieselbe Person zuordnen</button></div>
+${rows.map(o => `<label class="tick part"><input type="checkbox" data-pair="${esc(key(o))}" ${on(o) ? 'checked' : ''}><span>${esc(nameIn(A, o.a))}<small>Hier: ${esc(factsIn(A, o.a) || 'keine weiteren Angaben')}</small><small>Dort: ${esc([nameIn(B, o.b), factsIn(B, o.b)].filter(Boolean).join(', '))}</small><small>${o.why.length ? 'Gleich: ' + esc(o.why.join(', ')) : 'Von dir zugeordnet'}</small></span></label>`).join('') || `<p>Es wurden keine ${known ? 'weiteren ' : ''}gleichen Personen gefunden. Du kannst sie unten selbst zuordnen.</p>`}
+<h3>Selbst zuordnen</h3><div class="g"><label>In „${esc(a)}“<select id="m-a"><option value="">Auswählen</option>${opts(A, i => used.has(i))}</select></label><label>In ${mg.file ? 'der Datei' : `„${esc(b)}“`}<select id="m-b"><option value="">Auswählen</option>${opts(B, i => pairs[i])}</select></label></div><button class="gap" data-madd>Als dieselbe Person zuordnen</button></div>
 <div class="foot"><button class="main" data-mnext ${n ? '' : 'disabled'}>Weiter${n ? ` mit ${many(n).replace('Personen', 'Zuordnungen').replace('Person', 'Zuordnung')}` : ''}</button><button data-mx>Abbrechen</button></div>`;
-  } else {
+  } else if (mg.file) syncView();
+  else {
     const m = MERGE.merge(A, B, pairs, mg.pick, uid), D = m.docs, nm = i => nameIn(D, i);
     dlg.innerHTML = `<h2>${m.conflicts.length ? 'Welche Angabe stimmt?' : 'Fast fertig'}</h2><div class="scroll">
 ${m.loop ? `<p class="warn">So geht es nicht: ${esc(nm(m.loop))} wäre mit diesen Zuordnungen Vorfahre von sich selbst. Bitte geh zurück und prüfe sie.</p>` : ''}
@@ -389,15 +390,53 @@ ${m.conflicts.map((c, n) => choice(n, c.key, nm(c.id) + (c.mate ? ' und ' + nm(c
   }
   dlg.querySelector('.scroll').scrollTop = top; if (foc) [...dlg.querySelectorAll('[data-pair]')].find(e => e.dataset.pair === foc)?.focus({preventScroll: true});
 }
-dlg.addEventListener('close', () => { mg = null; dlg.classList.remove('big'); });
+dlg.addEventListener('close', () => { if (dlg.open) return; mg = null; dlg.classList.remove('big'); }); // schon wieder offen: der nächste Dialog hat übernommen
 dlg.addEventListener('input', e => { if (mg && e.target.id === 'm-title') mg.title = e.target.value; });
 dlg.addEventListener('change', e => { if (!mg) return; const t = e.target;
-  if (t.id === 'm-tree') mergeWith(t.value); else if (t.dataset.pair) { const [b, a] = t.dataset.pair.split('|'); if (t.checked) mg.pairs[b] = a; else delete mg.pairs[b]; mergeView(); } else if (t.dataset.pick) mg.pick[t.dataset.pick] = t.value; });
+  if (t.id === 'm-tree') mergeWith(t.value); else if (t.dataset.pair) { const [b, a] = t.dataset.pair.split('|'); if (t.checked) mg.pairs[b] = a; else delete mg.pairs[b]; mergeView(); } else if (t.dataset.pick && !mg.file) mg.pick[t.dataset.pick] = t.value; });
 dlg.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if ('mx' in d) return dlg.close(); if (!mg) return;
   if ('msure' in d) { for (const o of mg.sure) mg.pairs[o.b] = o.a; mergeView(); }
   else if ('madd' in d) { const a = $('m-a').value, b = $('m-b').value; if (!a || !b) return $(a ? 'm-b' : 'm-a').focus(); mg.pairs[b] = a; if (!mg.seen.some(o => o.a === a && o.b === b)) mg.seen.unshift({a, b, why: []}); mergeView(); dlg.querySelector('.scroll').scrollTop = 0; }
   else if ('mnext' in d || 'mback' in d) { mg.step = 'mnext' in d ? 2 : 1; mergeView(); dlg.querySelector('.scroll').scrollTop = 0; }
   else if ('mok' in d) { const {docs: D} = MERGE.merge(mg.A, mg.B, mg.pairs, mg.pick, uid), t = $('m-title').value.trim(), n = Object.keys(mg.pairs).length; if (t) D['meta/tree'] = {title: t}; else delete D['meta/tree']; const id = uid(); if (!putTree(id, D)) return; dlg.close(); openTree(id); toast(`„${treeName(D)}“ mit ${many(count(D))} angelegt, ${n === 1 ? 'eine war' : n + ' waren'} in beiden.`); } });
+
+// ---- Bearbeitete Datei in den geöffneten Stammbaum übernehmen ----
+let wantMerge = false; // die nächste Datei gleich abgleichen
+const overlap = (d, D) => Object.keys(d.people).filter(k => SYNC.KEEP.test(k) && D['people/' + k]).length;
+function bestTree(d) { // Stammbaum hier, aus dem die Datei stammt: {id, name, n}
+  if (db || demo) { const n = demo ? 0 : overlap(d, own); return n ? {id: tree, name: treeName(own), n} : null; }
+  return trees().map(t => ({id: t.id, name: t.name, n: overlap(d, t.id === tree ? own : treeDocs(t.id))})).filter(t => t.n).sort((x, y) => y.n - x.n || (y.id === tree) - (x.id === tree))[0] || null;
+}
+function startSync(d, id = tree) {
+  if (id !== tree) openTree(id); const A = JSON.parse(JSON.stringify(docs())), {docs: B} = fresh(d); if (d.title) B['meta/tree'] = {title: d.title}; if (d.sync) B['meta/sync'] = d.sync;
+  const twins = SYNC.twins(A, B); mg = {file: true, A, B, twins, pairs: {...twins}, seen: [], pick: {}, base: SYNC.base(A, B), step: 1};
+  if (Object.keys(twins).length && !MERGE.suggest(A, B, twins).length) mg.step = 2; mergeView(); dlg.classList.add('big'); dlg.showModal();
+}
+function syncView() {
+  const {A, B, base} = mg, r = SYNC.merge(A, B, mg.pairs, base, mg.pick, uid), D = r.docs, nm = i => D['people/' + i] ? nameIn(D, i) : A['people/' + i] ? nameIn(A, i) : nameIn(B, i), list = SYNC.diff(A, D), known = Object.keys(mg.twins).length; mg.result = D; mg.list = list;
+  const show = (f, v) => v ? `„${word(f, v)}“` : 'leer', ask = r.conflicts.length + r.gone.length + r.back.length;
+  const say = (id, w) => w.field === 'parent' ? (w.to ? `Elternteil ${nm(w.to)} dazu` : `Verbindung zu ${nm(w.from)} gelöst`) : w.field === 'type' ? `Beziehung zu ${nm(w.mate)}: ${w.to ? TYPES[w.to] || w.to : 'gelöst'}` : w.field === 'adopted' ? (w.to ? 'Adoptiv- oder Pflegekind' : 'nicht mehr als Adoptiv- oder Pflegekind') : !w.to ? `${FNAME[w.field]} entfernt (war ${show(w.field, w.from)})` : w.from ? `${FNAME[w.field]}: ${show(w.field, w.to)} statt ${show(w.field, w.from)}` : `${FNAME[w.field]}: ${show(w.field, w.to)}`;
+  const yes = (k, t, s) => `<label class="tick part"><input type="checkbox" data-yes="${esc(k)}" ${mg.pick[k] === 'b' ? 'checked' : ''}><span>${esc(t)}<small>${esc(s)}</small></span></label>`, some = k => list.filter(x => x.kind === k), pack = (h, l, f) => l.length ? `<h3>${h} (${l.length})</h3>${l.map(f).join('')}` : '';
+  const line = x => `<p class="chg"><b>${esc(nm(x.id))}</b><small>${esc(x.kind === 'edit' ? x.what.map(w => say(x.id, w)).join('; ') : factsIn(x.kind === 'new' ? D : A, x.id) || 'keine weiteren Angaben')}</small></p>`;
+  dlg.innerHTML = `<h2>${ask ? 'Bitte entscheide' : list.length ? 'Änderungen aus der Datei' : 'Nichts Neues in der Datei'}</h2><div class="scroll">
+${r.loop ? `<p class="warn">So geht es nicht: ${esc(nm(r.loop))} wäre damit Vorfahre von sich selbst. Bitte prüfe die Zuordnungen und die Eltern.</p>` : ''}
+${r.crowded.map(c => `<p class="warn">${esc(nm(c.id))} hätte mehr als zwei Eltern. ${esc(listed(D['people/' + c.id].parents.map(nm)))} bleiben eingetragen, die Verbindung zu ${esc(listed(c.lost.map(nm)))} entfällt.</p>`).join('')}
+${base ? '' : `<p>Aus dieser Datei geht nicht hervor, welcher Stand geteilt wurde. Lücken werden ergänzt, bei Unterschieden entscheidest du. Gelöschtes wird nicht erkannt.</p>`}
+${r.conflicts.length ? `<h3>Unterschiedliche Angaben</h3><p>${base ? 'Hier haben beide Seiten etwas geändert. ' : ''}Vorausgewählt ist deine Angabe.</p>${r.conflicts.map((c, n) => choice(n, c.key, nm(c.id) + (c.mate ? ' und ' + nm(c.mate) : '') + ': ' + FNAME[c.field], {...c, a: c.a || 'leer', other: c.other || 'leer'}, 'Dein Stammbaum', 'Datei', mg.pick[c.key])).join('')}` : ''}
+${r.gone.length ? `<h3>In der Datei gelöscht</h3>${r.gone.map(g => yes(g.key, `${nm(g.id)} auch hier löschen`, [factsIn(A, g.id), g.changed && 'von dir inzwischen geändert'].filter(Boolean).join(', '))).join('')}` : ''}
+${r.back.length ? `<h3>Von dir gelöscht, in der Datei geändert</h3>${r.back.map(g => yes(g.key, `${nameIn(B, g.id)} wieder aufnehmen`, factsIn(B, g.id))).join('')}` : ''}
+${list.length ? '' : `<p class="gap">${ask ? 'Sonst ändert sich nichts.' : `Alles aus der Datei steht schon in „${esc(treeName(A))}“.`}</p>`}
+${pack('Neue Personen', some('new'), line)}${pack('Geänderte Personen', some('edit'), line)}${pack('Wird gelöscht', some('gone'), line)}</div>
+<div class="foot">${list.length || ask ? `<button class="main" data-syok ${r.loop ? 'disabled' : ''}>${list.length ? 'Übernehmen' : 'Fertig'}</button><button data-mback>Zuordnung</button><button data-mx>Abbrechen</button>` : `<button class="main" data-syok>Schließen</button>${known ? '' : '<button data-mback>Zuordnung</button>'}`}</div>`;
+}
+function doSync() {
+  const {result: D, A, B, list} = mg, c = {}, n = k => list.filter(x => x.kind === k).length; D['meta/sync'] = SYNC.joined(A['meta/sync'], B, Date.now());
+  for (const k of new Set([...Object.keys(docs()), ...Object.keys(D)])) if (!same(docs()[k], D[k])) c[k] = D[k] ?? null;
+  dlg.close(); if (!list.length) { own['meta/sync'] = D['meta/sync']; if (linkable()) saveTree(); return; } // nur die Geschichte merken
+  mode = 'all'; commit(c); panel(); fit(); toast(`Übernommen: ${listed([n('new') && `${n('new')} neu`, n('edit') && `${n('edit')} geändert`, n('gone') && `${n('gone')} gelöscht`].filter(Boolean)) || 'neuer Name'}. „Rückgängig“ macht alles zusammen rückgängig.`);
+}
+dlg.addEventListener('change', e => { const k = e.target.dataset.yes || (mg?.file && e.target.dataset.pick); if (!mg?.file || !k) return; const v = e.target.value; mg.pick[k] = e.target.dataset.yes ? (e.target.checked ? 'b' : 'a') : v; mergeView(); [...dlg.querySelectorAll('[data-yes],[data-pick]')].find(x => (x.dataset.yes || x.dataset.pick) === k && (x.dataset.yes || x.value === v))?.focus({preventScroll: true}); });
+dlg.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if ('mfile' in d) { dlg.close(); wantMerge = true; $('up').click(); } else if (mg?.file && 'syok' in d) doSync(); });
 
 // ---- Verknüpfte Personen in anderen Stammbäumen ----
 const groups = () => LINKS.valid(read('stammbaum:links'));
@@ -520,33 +559,37 @@ function readFile(txt) {
   const j = JSON.parse(txt); if (j?.format !== 'stammbaum' || !j.people || typeof j.people !== 'object') throw 0; return readPlain(j);
 }
 function readPlain(j) {
-  const out = {title: String(j.title || '').slice(0, 80), people: {}, unions: []};
+  const out = {title: String(j.title || '').slice(0, 80), people: {}, unions: [], sync: j.sync ? SYNC.valid(j.sync) : null};
   for (const [k, p] of Object.entries(j.people)) out.people[k] = {...clean(p), parents: Array.isArray(p.parents) ? p.parents.filter(x => j.people[x] && x !== k).slice(0, 2) : []};
   for (const u of Array.isArray(j.unions) ? j.unions : []) if (out.people[u?.a] && out.people[u?.b] && u.a !== u.b) out.unions.push({a: u.a, b: u.b, type: TYPES[u.type] ? u.type : 'partner'});
   return out;
 }
-function fresh(d) { // eingelesener Stammbaum mit neuen IDs
-  const m = Object.fromEntries(Object.keys(d.people).map(k => [k, uid()])), c = {};
+// Eingelesener Stammbaum. Eindeutige IDs bleiben, damit die Personen beim Zurückgeben wiedererkannt werden; anew vergibt neue in derselben Reihenfolge
+function fresh(d, anew) {
+  const pre = uid().slice(0, 10), m = Object.fromEntries(Object.keys(d.people).sort().map((k, n) => [k, !anew && SYNC.KEEP.test(k) ? k : pre + n.toString(36).padStart(4, '0')])), c = {};
   for (const [k, p] of Object.entries(d.people)) c['people/' + m[k]] = {...p, parents: p.parents.map(x => m[x])};
   for (const u of d.unions) c[ukey(m[u.a], m[u.b])] = {a: m[u.a], b: m[u.b], type: u.type}; return {docs: c, ids: m};
 }
 function bring(d, wipe) {
-  const {docs: c, ids: m} = fresh(d);
-  if (wipe) for (const k in docs()) if (!k.startsWith('meta/')) c[k] = null;
+  const {docs: c, ids: m} = fresh(d, !wipe);
+  if (wipe) { c['meta/sync'] = SYNC.joined(null, {...c, ...(d.title ? {'meta/tree': {title: d.title}} : {}), ...(d.sync ? {'meta/sync': d.sync} : {})}, Date.now()); for (const k in docs()) if (!k.startsWith('meta/') && !(k in c)) c[k] = null; }
   if (d.title && (wipe || !people().length)) c['meta/tree'] = {title: d.title};
   sel = null; mode = 'all'; fitted = false; commit(c); panel(); toast(`${Object.keys(m).length} Personen importiert.`);
 }
-$('up').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+$('up').onchange = async e => { const f = e.target.files[0], into = wantMerge; wantMerge = false; e.target.value = ''; if (!f) return;
   try { const b = await f.arrayBuffer(); let t = new TextDecoder(new Uint8Array(b)[0] === 255 ? 'utf-16le' : 'utf-8').decode(b); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(b);
-    const set = readBundle(t.replace(/^\uFEFF/, '')); if (set) { if (db) return toast('Mehrere Stammbäume gehen nur in der Version im Browser.'); if (!trees().length) return bringBundle(set); const l = set.trees.filter(x => x && Object.keys(x.people).length);
-      return confirmBox(l.length === 1 ? 'Einen Stammbaum importieren?' : `${l.length} Stammbäume importieren?`, `${listed(l.map(x => `„${x.title || 'Ohne Namen'}“`))} ${l.length === 1 ? 'kommt' : 'kommen'} neu dazu. Vorhandene Stammbäume bleiben unverändert.`, [['Importieren', () => bringBundle(set)]]); }
-    const d = readFile(t), n = Object.keys(d.people).length; if (!n) throw 0; if (!people().length) return bring(d, true);
-    confirmBox(`${n} Personen importieren?`, db || demo ? 'Die Datei kann den jetzigen Stammbaum ersetzen oder zu ihm dazukommen.' : 'Als eigener Stammbaum bleibt der jetzige unverändert.', [...(db || demo ? [] : [['Neuer Stammbaum', () => { addTree(); bring(d, true); }]]), ['Dazunehmen', () => bring(d, false)], ['Ersetzen', () => bring(d, true)]]);
+    const set = readBundle(t.replace(/^\uFEFF/, '')); if (set) { if (db) return toast('Mehrere Stammbäume gehen nur in der Version im Browser.'); const like = set.trees.filter(Boolean).map(x => [overlap(x, docs()), x]).filter(x => x[0]).sort((x, y) => y[0] - x[0])[0]?.[1];
+      if (into && !demo) return like ? startSync(like) : toast('In dieser Datei ist kein Stammbaum, der zum geöffneten gehört.'); if (!trees().length) return bringBundle(set); const l = set.trees.filter(x => x && Object.keys(x.people).length);
+      return confirmBox(l.length === 1 ? 'Einen Stammbaum importieren?' : `${l.length} Stammbäume importieren?`, `${listed(l.map(x => `„${x.title || 'Ohne Namen'}“`))} ${l.length === 1 ? 'kommt' : 'kommen'} neu dazu. Vorhandene Stammbäume bleiben unverändert.${like && !demo ? ` Oder du übernimmst nur die Änderungen an „${treeName(own)}“.` : ''}`, [...(like && !demo ? [[`In „${treeName(own)}“ übernehmen`, () => startSync(like)]] : []), ['Importieren', () => bringBundle(set)]]); }
+    const d = readFile(t), n = Object.keys(d.people).length; if (!n) throw 0; if (into && !demo && people().length) return startSync(d);
+    const t0 = bestTree(d); if (!people().length && !t0) return bring(d, true); const here = people().length > 0, own1 = ['Neuer Stammbaum', () => { if (!db) addTree(); bring(d, true); }];
+    if (t0) return confirmBox('Änderungen übernehmen?', `Diese Datei gehört zu „${t0.name}“: ${t0.n === 1 ? 'Eine Person ist dieselbe' : t0.n + ' Personen sind dieselben'}. Vor dem Übernehmen siehst du alle Änderungen.`, [[`In „${t0.name}“ übernehmen`, () => startSync(d, t0.id)], ...(db ? [] : [own1]), ...(here ? [['Ersetzen', () => bring(d, true)]] : [])]);
+    confirmBox(`${n} Personen importieren?`, db || demo ? 'Die Datei kann den jetzigen Stammbaum ersetzen oder zu ihm dazukommen.' : `Als eigener Stammbaum bleibt „${treeName(own)}“ unverändert. Beim Abgleichen bestätigst du, welche Personen dieselben sind.`, [...(db || demo ? [] : [own1]), ...(demo ? [] : [[`Mit „${treeName(own)}“ abgleichen`, () => startSync(d)]]), ['Dazunehmen', () => bring(d, false)], ['Ersetzen', () => bring(d, true)]]);
   } catch { toast('Diese Datei ist weder eine Sicherung noch eine GEDCOM-Datei.'); } };
 function picture() { const t = docs()['meta/tree']?.title || '', h = t ? 70 : 0, w = Math.max(L.W + 80, 300), H = L.H + 100 + h; return {w, h: H, s: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="-40 ${-50 - h} ${w} ${H}" font-family="${PAPER.font}"><rect x="-40" y="${-50 - h}" width="${w}" height="${H}" fill="${PAPER.ground}"/>${t ? `<text x="0" y="${-h}" font-size="32" font-weight="700" fill="${PAPER.ink}">${esc(clip(t, '700 32px ' + PAPER.font, w - 80))}</text>` : ''}${drawing(PAPER, false)}</svg>`}; }
 async function save(kind) {
   const base = (docs()['meta/tree']?.title || 'Stammbaum').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Stammbaum'; let data, fn;
-  if (kind === 'json') { fn = base + '.json'; data = JSON.stringify({format: 'stammbaum', title: docs()['meta/tree']?.title || '', people: Object.fromEntries(people().map(i => [i, P(i)])), unions: unions().map(([, u]) => u)}, null, 1); }
+  if (kind === 'json') { fn = base + '.json'; if (!demo) { own['meta/sync'] = SYNC.shared(own); if (!db) saveTree(); } data = JSON.stringify({format: 'stammbaum', ...asFile(docs())}, null, 1); }
   if (kind === 'ged') { fn = alone ? base + '.ged' : base + ' GEDCOM.txt'; data = writeGed(); }
   if (kind === 'svg') { fn = base + '.svg'; data = picture().s; }
   if (kind === 'png') { fn = base + '.png'; const p = picture(), im = new Image(), u = URL.createObjectURL(new Blob([p.s], {type: 'image/svg+xml'})); await new Promise((y, n) => { im.onload = y; im.onerror = n; im.src = u; });
@@ -556,7 +599,7 @@ async function save(kind) {
 }
 
 // ---- Mehrere Stammbäume in einer Datei, samt Verknüpfungen ----
-const asFile = d => { const has = k => d['people/' + k]; return {title: d['meta/tree']?.title || '', people: Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith('people/')).map(([k, p]) => [k.slice(7), p])), unions: Object.entries(d).filter(([k, u]) => k.startsWith('unions/') && has(u.a) && has(u.b)).map(([, u]) => u)}; };
+const asFile = d => { const has = k => d['people/' + k]; return {title: d['meta/tree']?.title || '', people: Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith('people/')).map(([k, p]) => [k.slice(7), p])), unions: Object.entries(d).filter(([k, u]) => k.startsWith('unions/') && has(u.a) && has(u.b)).map(([, u]) => u), ...(d['meta/sync'] ? {sync: d['meta/sync']} : {})}; };
 let bu = null; // {l: Verzeichnis, on: Set gewählter Stammbäume, g: Verknüpfungen, die es noch gibt}
 function startBundle() {
   const l = trees().filter(t => t.n > 0), D = Object.fromEntries(l.map(t => [t.id, treeDocs(t.id)])); asked = null;
@@ -574,6 +617,7 @@ ${l.map(t => `<label class="tick part"><input type="checkbox" data-bu="${esc(t.i
 }
 async function saveBundle() {
   const {l, D, g, on} = bu, ids = l.map(t => t.id).filter(t => on.has(t)), day = new Date().toLocaleDateString('sv');
+  for (const t of ids) { const d = t === tree ? own : D[t]; d['meta/sync'] = SYNC.shared(d); D[t] = d; putTree(t, d); }
   await downloads.save({filename: `Stammbäume ${day}.json`, data: JSON.stringify({format: 'stammbaum-sammlung', trees: ids.map(t => asFile(D[t])), links: LINKS.pack(g, ids)}, null, 1)}); dlg.close();
 }
 dlg.addEventListener('close', () => { bu = null; });
@@ -584,7 +628,7 @@ function readBundle(txt) { // null: keine Sammlung
   const all = j.trees.map(t => t && typeof t.people === 'object' && t.people ? readPlain(t) : null); if (!all.some(t => t && Object.keys(t.people).length)) throw 0; return {trees: all, links: j.links};
 }
 function bringBundle({trees: l, links}) {
-  const made = [], maps = l.map(t => { if (!t || !Object.keys(t.people).length) return null; const {docs: d, ids} = fresh(t), id = uid(); if (t.title) d['meta/tree'] = {title: t.title}; made.push([id, d]); return {t: id, ids}; });
+  const made = [], maps = l.map(t => { if (!t || !Object.keys(t.people).length) return null; const {docs: d, ids} = fresh(t), id = uid(); if (t.title) d['meta/tree'] = {title: t.title}; d['meta/sync'] = SYNC.joined(null, {...d, ...(t.sync ? {'meta/sync': t.sync} : {})}, Date.now()); made.push([id, d]); return {t: id, ids}; });
   flush(); let n = 0; for (const [id, d] of made) { if (!putTree(id, d)) { for (const [x] of made.slice(0, n + 1)) dropTree(x); return; } n++; }
   const add = LINKS.unpack(links, maps); if (add.length) write('stammbaum:links', [...groups(), ...add]);
   openTree(made[0][0]); toast(`${n === 1 ? 'Ein Stammbaum' : n + ' Stammbäume'} importiert${add.length ? `, ${add.length === 1 ? 'eine Person ist' : add.length + ' Personen sind'} verknüpft` : ''}.`);
@@ -615,7 +659,7 @@ async function openUrl() {
   else if (h.startsWith(LINK.PRE)) try {
     const d = await LINK.decode(h);
     if (count(d.docs)) { flush(); const old = trees().find(t => t.src === h || LINK.equal(treeDocs(t.id), d.docs));
-      if (old) { if (old.id !== tree || demo) openTree(old.id); } else addTree(d.docs, h);
+      if (old) { if (old.id !== tree || demo) openTree(old.id); } else { const {docs: D, ids} = fresh({people: Object.fromEntries(Object.entries(d.docs).filter(([k]) => k.startsWith('people/')).map(([k, p]) => [k.slice(7), p])), unions: Object.entries(d.docs).filter(([k]) => k.startsWith('unions/')).map(([, u]) => u)}); if (d.docs['meta/tree']) D['meta/tree'] = d.docs['meta/tree']; d.docs = D; d.root = ids[d.root]; addTree(D, h); }
       if (d.side !== side) turn(d.side); if (P(d.root)) { ({mode, root} = d); fitted = false; render(); }
       if (!old) toast(`„${treeName(d.docs)}“ als neuer Stammbaum gespeichert.`); }
   } catch { toast('Der Link ist unvollständig oder beschädigt.'); }
@@ -647,7 +691,7 @@ drops.forEach(d => { d.firstElementChild.onclick = () => { document.querySelecto
 document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; const g = b.closest('.g'), l = g.querySelector('[id$="-last"]'), m = g.querySelector('[id$="-maiden"]'); m.value = l.value.trim(); if (m.id === 'f-maiden') saveForm(); if (!e.detail) l.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (!b) return; const box = b.closest('.sex'), i = box.querySelector('input'); i.value = i.value === b.dataset.sex ? '' : b.dataset.sex; syncSex(box); if (i.id === 'f-sex') saveForm(); });
 document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#exp')) menu(null); if (!e.target.closest('#treebox')) treePop(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; treePop(false); flush();
-  if (f === 'demo') setDemo(true); else if (f === 'import') { if (canEdit()) $('up').click(); } else if (f === 'bundle') startBundle(); else if (!people().length) toast('Der Stammbaum ist noch leer.');
+  if (f === 'demo') setDemo(true); else if (f === 'import') { wantMerge = false; if (canEdit()) $('up').click(); } else if (f === 'bundle') startBundle(); else if (!people().length) toast('Der Stammbaum ist noch leer.');
   else if (f === 'merge') startMerge(); else if (f === 'link') shareLink().catch(() => toast('Der Link konnte nicht erstellt werden.'));
   else if (f === 'clear') confirmBox('Alle Personen löschen?', `${people().length} Personen und ihre Verbindungen werden entfernt. Rückgängig geht nur, solange diese Seite offen ist.`, [['Alle löschen', () => { sel = null; commit(Object.fromEntries(Object.keys(docs()).filter(k => !k.startsWith('meta/')).map(k => [k, null]))); panel(); }]]);
   else save(f).catch(x => { if (x?.code !== 'declined') toast('Die Datei konnte nicht gespeichert werden.'); }); });
