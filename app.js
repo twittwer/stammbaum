@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), svg = $('svg'), aside = $('aside'), dlg = $('dlg');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const FIELDS = ['first', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note'];
+const FIELDS = ['first', 'nick', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note'];
 const TYPES = {none: 'Keine Partnerschaft', partner: 'Partnerschaft', separated: 'Getrennte Partnerschaft', married: 'Verheiratet', divorced: 'Geschieden'};
 const typeOptions = on => Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === on ? 'selected' : ''}>${t}</option>`).join('');
 // Geschlecht: drei Knöpfe, ein Klick auf den aktiven hebt die Wahl auf. Der Wert steht im versteckten Feld.
@@ -31,7 +31,7 @@ const ukey = (a, b) => 'unions/' + [a, b].sort().join('~');
 const mates = id => [...new Set([...unions().flatMap(([, u]) => u.a === id ? [u.b] : u.b === id ? [u.a] : []), ...kids(id).flatMap(k => parents(k)).filter(p => p !== id)])];
 const reach = (id, next) => { const s = new Set(), q = [id]; while (q.length) for (const n of next(q.pop())) if (!s.has(n)) { s.add(n); q.push(n); } return s; };
 const kidMap = () => { const m = {}; for (const i of people()) for (const p of parents(i)) (m[p] ||= []).push(i); return i => m[i] || []; };
-const name = id => { const p = P(id); return p ? [p.first, p.last].filter(Boolean).join(' ') || 'Ohne Namen' : ''; };
+const name = id => { const p = P(id); return p ? [p.first || p.nick, p.last].filter(Boolean).join(' ') || 'Ohne Namen' : ''; };
 const year = s => (String(s || '').match(/\b\d{4}\b/) || [])[0];
 const yr = id => +(year(P(id)?.born) || 9999);
 const life = p => { const a = AGE.age(p.born, p.died); return [p.born && '* ' + (year(p.born) || p.born), p.died && ('† ' + (year(p.died) || '')).trim()].filter(Boolean).join('   ') + (a ? ` (${a.about ? 'ca. ' : ''}${a.years})` : ''); };
@@ -76,7 +76,7 @@ const trees = () => { const l = read('stammbaum:list'); return Array.isArray(l) 
 const treeDocs = id => { const d = read('stammbaum:t:' + id); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; };
 const count = d => Object.keys(d).filter(k => k.startsWith('people/')).length;
 const isEmpty = d => !count(d) && !d['meta/tree']?.title;
-function treeName(d) { if (d['meta/tree']?.title) return d['meta/tree'].title; const p = Object.entries(d).find(([k]) => k.startsWith('people/'))?.[1]; const n = p && [p.first, p.last].filter(Boolean).join(' '); return n ? 'Stammbaum mit ' + n : 'Leerer Stammbaum'; }
+function treeName(d) { if (d['meta/tree']?.title) return d['meta/tree'].title; const p = Object.entries(d).find(([k]) => k.startsWith('people/'))?.[1]; const n = p && [p.first || p.nick, p.last].filter(Boolean).join(' '); return n ? 'Stammbaum mit ' + n : 'Leerer Stammbaum'; }
 function putTree(id, d, src) { // erst die Daten, dann das Verzeichnis
   if (!write('stammbaum:t:' + id, d)) return false; const l = trees(), e = l.find(t => t.id === id), n = {...e, id, name: treeName(d), n: count(d), ...(src ? {src} : {})};
   return write('stammbaum:list', e ? l.map(t => t.id === id ? n : t) : [...l, n]);
@@ -201,9 +201,9 @@ function drawing(C, live) {
     const p = P(i), {x, y} = L.at[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i));
     const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -B / 2 + 60, tw = B - 70;
     const sur = [p.last, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden].filter(Boolean).join(' '), l = life(p);
-    const rows = [[p.first || (sur ? '' : 'Ohne Namen'), 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
-    const ini = ((p.first || '')[0] || '') + ((p.last || '')[0] || '') || '?';
-    o.push(`<g transform="translate(${x} ${y})" ${live ? `class="p" data-id="${esc(i)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc([name(i), l].filter(Boolean).join(', '))}"` : ''}>
+    const rows = [[[p.first, p.nick && `„${p.nick}“`].filter(Boolean).join(' ') || (sur ? '' : 'Ohne Namen'), 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
+    const ini = ((p.first || p.nick || '')[0] || '') + ((p.last || '')[0] || '') || '?';
+    o.push(`<g transform="translate(${x} ${y})" ${live ? `class="p" data-id="${esc(i)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc([name(i), p.first && p.nick && `genannt ${p.nick}`, l].filter(Boolean).join(', '))}"` : ''}>
 <rect class="c" x="${-B / 2}" width="${B}" height="${T}" rx="9" fill="${go.has(i) ? C.move : C.card}" stroke="${on ? C.red : go.has(i) ? C.ring : C.line}" stroke-width="${on ? 4 : go.has(i) ? 3 : 1.2}"/>
 <circle cx="${-B / 2 + 31}" cy="${T / 2}" r="20" fill="${hue(p)}"/><text x="${-B / 2 + 31}" y="${T / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${esc(ini.toUpperCase())}</text>`
       + rows.map((r, k) => `<text x="${tx}" y="${T / 2 - hh / 2 + 15 + k * 20}" font-size="${r[1]}" font-weight="${r[2]}" fill="${r[3]}" xml:space="preserve">${esc(clip(r[0], F(r[1], r[2]), tw))}</text>`).join('') + '</g>');
@@ -290,7 +290,7 @@ function panel() {
   aside.innerHTML = `<div class="top"><div><h2 id="p-name">${esc(name(sel))}</h2><p id="p-age">${esc(ageText(p))}</p></div><button class="icon" id="close" aria-label="Schließen">${X}</button></div>
 <div class="g">${add('parent', 'Elternteil', ps.length > 1)}${add('partner', 'Partner')}${add('child', 'Kind')}${add('sibling', 'Geschwister', !ps.length)}</div>
 <p class="warn" id="p-warn" hidden></p>
-<h3>Angaben</h3><div class="g">${inp('first', 'Vorname')}${inp('last', 'Nachname', '', ' ')}<div class="mf">${inp('maiden', 'Geburtsname', '', ' ')}${ro ? '' : COPY}</div>${sexField('f-sex', p.sex || '', ro)}<p class="w" id="p-hue"></p>
+<h3>Angaben</h3><div class="g">${inp('first', 'Vorname')}${inp('last', 'Nachname', '', ' ')}${inp('nick', 'Spitzname')}<div class="mf">${inp('maiden', 'Geburtsname', '', ' ')}${ro ? '' : COPY}</div><div class="w">${sexField('f-sex', p.sex || '', ro)}</div><p class="w" id="p-hue"></p>
 ${inp('born', 'Geboren', '', '14.3.1986')}${inp('bornAt', 'Geburtsort')}${inp('died', 'Gestorben', '', '1998 oder ja')}${inp('diedAt', 'Sterbeort')}${inp('job', 'Beruf', 'w')}<label class="w">Notizen<textarea id="f-note" ${ro}>${esc(p.note)}</textarea></label>
 ${ps.length ? `<label class="tick w"><input type="checkbox" id="f-adopted" ${p.adopted ? 'checked' : ''} ${ro}>Adoptiv- oder Pflegekind</label>` : ''}</div>
 ${ps.length ? '<h3>Eltern</h3>' + ps.map(i => row(i, '', '', 'parent')).join('') : ''}
@@ -316,7 +316,7 @@ function drop(id) { const c = {['people/' + id]: null}; for (const k of kids(id)
 let cut = null; // {id, parts, on: Set der gewählten Seiten, title}
 const many = n => n === 1 ? '1 Person' : n + ' Personen';
 const listed = l => l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
-const short = id => P(id).first || name(id);
+const short = id => P(id).first || P(id).nick || name(id);
 const moving = () => new Set(cut ? cut.parts.filter((_, n) => cut.on.has(n)).flatMap(b => b.ids) : []);
 function startCut() { const id = sel; if (kin) kin = null; mode = 'all'; cut = {id, parts: MERGE.branches(docs(), id), on: new Set(), title: null}; render(); panel(); fit(); aside.querySelector('input,button')?.focus({preventScroll: true}); }
 function endCut() { if (!cut) return; cut = null; render(); panel(); }
@@ -352,9 +352,9 @@ aside.addEventListener('change', e => { if (e.target.dataset.part) { e.target.ch
 
 // ---- Zusammenführen: aus zwei Stammbäumen entsteht ein dritter ----
 let mg = null; // {id, A, B, pairs: {b: a}, seen: Vorschläge in fester Reihenfolge, pick, step, title}
-const nameIn = (D, i) => { const p = D['people/' + i]; return [p.first, p.last].filter(Boolean).join(' ') || 'Ohne Namen'; };
-const factsIn = (D, i) => { const p = D['people/' + i], ps = (p.parents || []).filter(q => D['people/' + q]).map(q => D['people/' + q].first || nameIn(D, q)); return [p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden, life(p), ps.length && 'Kind von ' + listed(ps)].filter(Boolean).join(', '); };
-const FNAME = {first: 'Vorname', last: 'Nachname', maiden: 'Geburtsname', sex: 'Geschlecht', born: 'Geboren', bornAt: 'Geburtsort', died: 'Gestorben', diedAt: 'Sterbeort', job: 'Beruf', type: 'Beziehung'};
+const nameIn = (D, i) => { const p = D['people/' + i]; return [p.first || p.nick, p.last].filter(Boolean).join(' ') || 'Ohne Namen'; };
+const factsIn = (D, i) => { const p = D['people/' + i], ps = (p.parents || []).filter(q => D['people/' + q]).map(q => D['people/' + q].first || nameIn(D, q)); return [p.first && p.nick && `„${p.nick}“`, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden, life(p), ps.length && 'Kind von ' + listed(ps)].filter(Boolean).join(', '); };
+const FNAME = {first: 'Vorname', nick: 'Spitzname', last: 'Nachname', maiden: 'Geburtsname', sex: 'Geschlecht', born: 'Geboren', bornAt: 'Geburtsort', died: 'Gestorben', diedAt: 'Sterbeort', job: 'Beruf', type: 'Beziehung'};
 const word = (f, v) => f === 'sex' ? SEXES.find(s => s[0] === v)?.[1] || v : f === 'type' ? TYPES[v] || v : v;
 const choice = (n, key, title, c, a, b, on) => `<fieldset><legend>${esc(title)}</legend>${[['a', c.a, a], ['b', c.other, b]].map(([k, v, t]) => `<label class="tick"><input type="radio" name="m${n}" data-pick="${esc(key)}" value="${k}" ${(on || 'a') === k ? 'checked' : ''}><span>${esc(word(c.field, v))}<small>${esc(t)}</small></span></label>`).join('')}</fieldset>`;
 function startMerge() {
@@ -496,7 +496,7 @@ function readGed(txt) {
   for (const r of top) if (r.tag === 'INDI' && r.id) {
     const N = r.c.filter(x => x.tag === 'NAME'), m = (N[0]?.v || '').match(/^([^/]*)(?:\/([^/]*)\/)?/), b = g(r, 'BIRT'), d = g(r, 'DEAT'), sx = (g(r, 'SEX')?.v || '').trim();
     const mn = N.find(x => /maiden|birth/i.test(g(x, 'TYPE')?.v || '')), pm = mn && mn !== N[0] && (mn.v.match(/\/([^/]*)\//) || [])[1];
-    const note = g(r, 'NOTE'), o = clean({first: g(N[0], 'GIVN')?.v || m?.[1], last: g(N[0], 'SURN')?.v || m?.[2], maiden: pm, sex: {F: 'f', M: 'm', X: 'x'}[sx], born: fromGed(g(b, 'DATE')?.v).replace(/^\((.*)\)$/, '$1'), bornAt: g(b, 'PLAC')?.v, died: d ? fromGed(g(d, 'DATE')?.v).replace(/^\((.*)\)$/, '$1') || 'ja' : '', diedAt: g(d, 'PLAC')?.v, job: g(r, 'OCCU')?.v, note: note && /^@.*@$/.test(note.v) ? text(top.find(x => x.id === note.v)) : text(note)});
+    const note = g(r, 'NOTE'), o = clean({first: g(N[0], 'GIVN')?.v || m?.[1], last: g(N[0], 'SURN')?.v || m?.[2], maiden: pm, nick: N.map(x => g(x, 'NICK')?.v).find(Boolean), sex: {F: 'f', M: 'm', X: 'x'}[sx], born: fromGed(g(b, 'DATE')?.v).replace(/^\((.*)\)$/, '$1'), bornAt: g(b, 'PLAC')?.v, died: d ? fromGed(g(d, 'DATE')?.v).replace(/^\((.*)\)$/, '$1') || 'ja' : '', diedAt: g(d, 'PLAC')?.v, job: g(r, 'OCCU')?.v, note: note && /^@.*@$/.test(note.v) ? text(top.find(x => x.id === note.v)) : text(note)});
     if (r.c.some(x => x.tag === 'FAMC' && /adopted|foster/i.test(g(x, 'PEDI')?.v || ''))) o.adopted = true; o.parents = []; out.people[r.id] = o; }
   for (const r of top) if (r.tag === 'FAM') { const ps = ['HUSB', 'WIFE'].flatMap(t => r.c.filter(x => x.tag === t)).map(x => x.v.trim()).filter(i => out.people[i]).slice(0, 2);
     if (ps.length > 1 && ps[0] !== ps[1]) out.unions.push({a: ps[0], b: ps[1], type: g(r, '_STAT')?.v === 'NOT PARTNERS' ? 'none' : r.c.some(x => x.tag === 'EVEN' && /separat|getrennt/i.test(g(x, 'TYPE')?.v || '')) ? 'separated' : g(r, 'DIV') ? 'divorced' : g(r, 'MARR') ? 'married' : 'partner'});
@@ -508,7 +508,7 @@ function writeGed() {
   const f = l => { const k = [...l].sort().join('~'); if (!F.has(k)) F.set(k, {l, kids: [], n: `@F${F.size + 1}@`, u: null}); return F.get(k); }, one = s => String(s).replace(/\s*\n\s*/g, ' ');
   for (const [, u] of unions()) f([u.a, u.b]).u = u.type; for (const i of ids) if (parents(i).length) f(parents(i)).kids.push(i);
   for (const i of ids) { const p = P(i), ev = (t, d, a) => { if (d || a) { o.push(`1 ${t}` + (t === 'DEAT' ? ' Y' : '')); if (d && d !== 'ja') o.push(`2 DATE ${toGed(d)}`); if (a) o.push(`2 PLAC ${one(a)}`); } }, s = x => one(x || '').replace(/\//g, '');
-    o.push(`0 ${I[i]} INDI`, `1 NAME ${s(p.first)} /${s(p.last)}/`); if (p.maiden) o.push(`1 NAME ${s(p.first)} /${s(p.maiden)}/`, '2 TYPE maiden'); if (p.sex) o.push(`1 SEX ${p.sex.toUpperCase()}`); ev('BIRT', p.born, p.bornAt); ev('DEAT', p.died, p.diedAt); if (p.job) o.push(`1 OCCU ${one(p.job)}`);
+    o.push(`0 ${I[i]} INDI`, `1 NAME ${s(p.first)} /${s(p.last)}/`); if (p.nick) o.push(`2 NICK ${one(p.nick)}`); if (p.maiden) o.push(`1 NAME ${s(p.first)} /${s(p.maiden)}/`, '2 TYPE maiden'); if (p.sex) o.push(`1 SEX ${p.sex.toUpperCase()}`); ev('BIRT', p.born, p.bornAt); ev('DEAT', p.died, p.diedAt); if (p.job) o.push(`1 OCCU ${one(p.job)}`);
     if (p.note) p.note.split('\n').forEach((t, n) => o.push(n ? `2 CONT ${t}` : `1 NOTE ${t}`));
     for (const x of F.values()) { if (x.kids.includes(i)) { o.push(`1 FAMC ${x.n}`); if (p.adopted) o.push('2 PEDI adopted'); } if (x.l.includes(i)) o.push(`1 FAMS ${x.n}`); } }
   for (const x of F.values()) { const l = [...x.l].sort((a, b) => (P(a).sex === 'f') - (P(b).sex === 'f') || (P(b).sex === 'm') - (P(a).sex === 'm')); o.push(`0 ${x.n} FAM`);
@@ -654,7 +654,7 @@ document.addEventListener('click', e => { const f = e.target.closest('[data-f]')
 // Treffer sortiert: ganzer Name, dann Namensanfang, Namensteil, übrige Angaben
 function search(q) {
   const words = q.split(/\s+/), out = [];
-  for (const i of people()) { const p = P(i), names = [p.first, p.last, p.maiden].join(' ').toLowerCase(), parts = names.split(/[\s-]+/), rest = [p.born, p.bornAt, p.job].join(' ').toLowerCase();
+  for (const i of people()) { const p = P(i), names = [p.first, p.nick, p.last, p.maiden].join(' ').toLowerCase(), parts = names.split(/[\s-]+/), rest = [p.born, p.bornAt, p.job].join(' ').toLowerCase();
     const s = words.map(w => parts.includes(w) ? 0 : parts.some(n => n.startsWith(w)) ? 1 : names.includes(w) ? 2 : rest.includes(w) ? 3 : 99); if (Math.max(...s) < 99) out.push([s.reduce((a, b) => a + b), i]); }
   return out.sort((a, b) => a[0] - b[0] || name(a[1]).localeCompare(name(b[1]), 'de') || yr(a[1]) - yr(b[1])).map(x => x[1]);
 }

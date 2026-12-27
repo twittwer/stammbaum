@@ -1,6 +1,6 @@
 // Verknüpfte Personen: Gruppen aus Einträgen {t: Stammbaum, p: Person}. Reine Funktionen, ohne DOM.
 const LINKS = (() => {
-  const FIELDS = ['first', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note']; // werden abgeglichen; Eltern, Adoption und Partner nicht
+  const FIELDS = ['first', 'nick', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note']; // werden abgeglichen; Eltern, Adoption und Partner nicht
   const eq = (x, y) => x.t === y.t && x.p === y.p;
   const valid = l => (Array.isArray(l) ? l : []).filter(g => Array.isArray(g) && g.length > 1 && g.every(m => typeof m?.t === 'string' && typeof m?.p === 'string'));
   const others = (groups, m) => (groups.find(g => g.some(x => eq(x, m))) || []).filter(x => !eq(x, m));

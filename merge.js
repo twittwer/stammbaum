@@ -1,6 +1,6 @@
 // Stammbäume zusammenführen und abtrennen. Reine Funktionen über Dokumente {'people/id', 'unions/a~b', 'meta/tree'}, ohne DOM.
 const MERGE = (() => {
-  const FIELDS = ['first', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job'];
+  const FIELDS = ['first', 'nick', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job'];
   const ukey = (a, b) => 'unions/' + [a, b].sort().join('~');
   const norm = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const year = s => +((String(s || '').match(/\b\d{4}\b/) || [])[0] || 0);
@@ -20,7 +20,7 @@ const MERGE = (() => {
   // Vorschläge für gleiche Personen, bester zuerst: [{a, b, score, sure, why}]. pairs: schon bestätigt, {b: a}
   function suggest(A, B, pairs = {}, links = new Set()) { // links: 'b|a' schon verknüpfter Personen
     const a = open(A), b = open(B), taken = new Set(Object.values(pairs)), out = [];
-    const facts = T => new Map(T.ids.map(i => { const p = T.P(i); return [i, {p, first: norm(p.first), words: norm(p.first).split(' ').filter(Boolean), sur: [norm(p.last), norm(p.maiden)].filter(Boolean), born: year(p.born), died: year(p.died),
+    const facts = T => new Map(T.ids.map(i => { const p = T.P(i); return [i, {p, first: norm(p.first), words: norm([p.first, p.nick].filter(Boolean).join(' ')).split(' ').filter(Boolean), sur: [norm(p.last), norm(p.maiden)].filter(Boolean), born: year(p.born), died: year(p.died),
       near: new Set([...T.parents(i), ...T.kids(i), ...T.mates(i)].map(n => norm(T.P(n).first)).filter(Boolean))}]; }));
     const FA = facts(a), FB = facts(b);
     for (const j of b.ids) { if (j in pairs) continue; const y = FB.get(j);

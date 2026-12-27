@@ -7,6 +7,7 @@ const LINK = (() => {
     const p = ids.map(i => { const d = docs['people/' + i], r = [...KEYS.map(k => d[k] || ''), d.adopted ? 1 : 0, ...(d.parents || []).filter(x => at.has(x)).map(x => at.get(x))]; if (r.length === 11) while (r.length && !r[r.length - 1]) r.pop(); return r; });
     const u = Object.entries(docs).filter(([k, x]) => k.startsWith('unions/') && at.has(x.a) && at.has(x.b)).map(([, x]) => [...[at.get(x.a), at.get(x.b)].sort((a, b) => a - b), Math.max(0, TYPES.indexOf(x.type))]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const o = {t: docs['meta/tree']?.title || '', p, u};
+    const n = ids.flatMap((i, k) => docs['people/' + i].nick ? [[k, docs['people/' + i].nick]] : []); if (n.length) o.n = n; // Spitznamen: eigene Liste, damit alte Links lesbar bleiben
     if (view.mode && view.mode !== 'all' && at.has(view.root)) { o.m = view.mode; o.r = at.get(view.root); }
     if (view.side) o.d = 1;
     return o;
@@ -15,6 +16,7 @@ const LINK = (() => {
     if (!o || !Array.isArray(o.p) || !Array.isArray(o.u)) throw new Error('Format');
     const N = o.p.length, id = n => 'p' + String(n).padStart(6, '0'), ok = n => Number.isInteger(n) && n >= 0 && n < N, docs = {};
     o.p.forEach((r, n) => { if (!Array.isArray(r)) throw new Error('Format'); const d = {}; KEYS.forEach((k, i) => { if (typeof r[i] === 'string' && r[i]) d[k] = r[i].slice(0, 5000); }); if (r[10]) d.adopted = true; d.parents = [...new Set(r.slice(11))].filter(x => ok(x) && x !== n).slice(0, 2).map(id); docs['people/' + id(n)] = d; });
+    for (const x of Array.isArray(o.n) ? o.n : []) if (Array.isArray(x) && ok(x[0]) && typeof x[1] === 'string' && x[1]) docs['people/' + id(x[0])].nick = x[1].slice(0, 5000);
     for (const x of o.u) if (Array.isArray(x) && ok(x[0]) && ok(x[1]) && x[0] !== x[1]) { const [a, b] = [id(x[0]), id(x[1])].sort(); docs[`unions/${a}~${b}`] = {a, b, type: TYPES[x[2]] || 'partner'}; }
     if (typeof o.t === 'string' && o.t) docs['meta/tree'] = {title: o.t.slice(0, 80)};
     return {docs, side: o.d === 1, mode: ok(o.r) && ['up', 'down'].includes(o.m) ? o.m : 'all', root: ok(o.r) ? id(o.r) : null};
