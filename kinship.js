@@ -11,7 +11,7 @@ const KIN = (() => {
   const say = (t, sex) => t[sex === 'm' || sex === 'f' ? sex : 'n'] || `${t.m} oder ${t.f}`;
   const CHILD = word('Sohn', 'Tochter', 'Kind'), PARENT = word('Vater', 'Mutter', 'Elternteil'), SIB = word('Bruder', 'Schwester');
   const INLAW = word('Schwager', 'Schwägerin');
-  const mateWord = type => type === 'divorced' ? word('Ex-Mann', 'Ex-Frau') : type === 'married' ? word('Ehemann', 'Ehefrau') : word('Partner', 'Partnerin');
+  const mateWord = type => type === 'separated' ? word('Ex-Partner', 'Ex-Partnerin') : type === 'divorced' ? word('Ex-Mann', 'Ex-Frau') : type === 'married' ? word('Ehemann', 'Ehefrau') : word('Partner', 'Partnerin');
 
   // up = Schritte von a zum gemeinsamen Vorfahren, down = von dort zu b
   function bloodWord(up, down, half) {
@@ -42,10 +42,11 @@ const KIN = (() => {
   }
   function kinship(a, b, G) {
     if (a === b) return null;
-    const mates = i => G.unions.filter(u => u.a === i || u.b === i).map(u => [u.a === i ? u.b : u.a, u.type]);
+    const mates = i => G.unions.filter(u => u.type !== 'none' && (u.a === i || u.b === i)).map(u => [u.a === i ? u.b : u.a, u.type]);
     const sex = G.sex(b), terms = [], own = mates(a).find(m => m[0] === b), bl = blood(a, b, G);
     if (own) terms.push(say(mateWord(own[1]), sex)); if (bl) terms.push(say(bl.word, sex));
     if (terms.length) return {terms, path: own ? [a, b] : bl.path, kind: own ? 'partner' : 'blood'};
+    const child = G.kids(a).find(k => G.parents(k).includes(b)); if (child) return {terms: [], path: [a, child, b], kind: 'coparent'};
     const c = [], put = (w, path) => { if (w && new Set(path).size === path.length) c.push({w, path}); };
     for (const [p] of mates(a)) { const r = blood(p, b, G); if (r) put(ofPartner(r) || map(r.word, (s, x) => (x === 'f' ? 'angeheiratete ' : 'angeheirateter ') + s), [a, ...r.path]); }
     for (const [p] of mates(b)) { const r = blood(a, p, G); if (r) put(partnerOf(r), [...r.path, b]); }

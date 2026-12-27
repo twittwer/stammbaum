@@ -10,9 +10,15 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM
 - Import von JSON-Sicherungen und GEDCOM
 
+## Darstellung
+
+- Avatarfarbe: eine Farbe je Familienname, der Geburtsname zählt vor dem Nachnamen. Grau heißt: beide fehlen.
+- Linie zwischen zwei Personen: durchgezogen für Partnerschaft und Ehe, `/` getrennt, `//` geschieden, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
+- Gepunktete Linie zu einem Kind: Adoptiv- oder Pflegekind.
+
 ## Daten
 
-Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Datei“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um.
+Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Export“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um.
 
 ## Entwicklung
 

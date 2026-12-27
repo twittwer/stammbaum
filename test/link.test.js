@@ -3,5 +3,6 @@ const docs = {'meta/tree': {title: 'Müller & <Söhne>'}, 'people/zz': {first: '
 test('Hin und zurück ohne Verlust', async () => { const s = await encode(docs, {mode: 'up', root: 'aa'}); assert.match(s, /^b1\.[\w-]+$/); const d = await decode(s); assert.ok(equal(d.docs, docs)); assert.equal(d.mode, 'up'); assert.equal(d.docs['people/' + d.root].first, 'Eva'); assert.equal(d.docs['people/' + d.root].parents.length, 2); });
 test('erneutes Kodieren ergibt denselben Link', async () => { const s = await encode(docs); assert.equal(await encode((await decode(s)).docs), s); });
 test('Änderung wird erkannt', () => assert.ok(!equal(docs, {...docs, 'people/mm': {maiden: 'Klein', parents: []}})));
+test('alle Beziehungsarten bleiben erhalten', async () => { for (const type of ['married', 'partner', 'divorced', 'separated', 'none']) { const d = {...docs, 'unions/mm~zz': {a: 'zz', b: 'mm', type}}; assert.equal(Object.values((await decode(await encode(d))).docs).find(x => x.a).type, type); } });
 test('leerer Stammbaum', async () => assert.deepEqual((await decode(await encode({}))).docs, {}));
 test('kaputte Links werden abgelehnt', async () => { const s = await encode(docs); for (const x of ['', 'b1.', 'b1.%%%', 'xx', s.slice(0, -12)]) await assert.rejects(decode(x)); });

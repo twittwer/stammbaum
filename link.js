@@ -1,6 +1,6 @@
 // Stammbaum <-> Text für die Adresszeile (#b1.…): kompaktes JSON, deflate, base64url. Ohne DOM.
 const LINK = (() => {
-  const PRE = 'b1.', MAX = 5e6, TYPES = ['married', 'partner', 'divorced'], KEYS = ['first', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note'];
+  const PRE = 'b1.', MAX = 5e6, TYPES = ['married', 'partner', 'divorced', 'separated', 'none'] /* Reihenfolge steckt in alten Links: nur anhängen */, KEYS = ['first', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note'];
   // docs: {'people/id': {...}, 'unions/a~b': {a, b, type}, 'meta/tree': {title}}; IDs werden zu Positionen
   function pack(docs, view = {}) {
     const ids = Object.keys(docs).filter(k => k.startsWith('people/')).map(k => k.slice(7)).sort(), at = new Map(ids.map((i, n) => [i, n]));

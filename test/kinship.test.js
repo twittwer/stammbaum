@@ -12,5 +12,10 @@ const cases = {papa: 'Vater', oma: 'Großmutter', uropa: 'Urgroßvater', uururop
 for (const [b, want] of Object.entries(cases)) test(`${b} ist ${want}`, () => assert.deepEqual(kinship('ich', b, G).terms, [want]));
 test('Gegenrichtung', () => { assert.deepEqual(kinship('cousinkind', 'ich', G).terms, ['Onkel 2. Grades']); assert.deepEqual(kinship('ex', 'papa', G).terms, ['Ex-Mann']); assert.deepEqual(kinship('neuer', 'ich', G).terms, ['Stiefsohn']); });
 test('nur entfernt oder gar nicht verbunden', () => { assert.equal(kinship('ich', 'gegen', G).kind, 'far'); assert.equal(kinship('ich', 'fremd', G), null); });
+test('Keine Partnerschaft und getrennt', () => {
+  const as = type => ({...G, unions: unions.map(u => u.a === 'ich' ? {...u, type} : u)});
+  assert.equal(kinship('ich', 'frau', as('none')).kind, 'coparent'); assert.equal(kinship('ich', 'svater', as('none')).kind, 'far');
+  assert.deepEqual(kinship('ich', 'frau', as('separated')).terms, ['Ex-Partnerin']);
+});
 test('ohne Geschlecht', () => assert.deepEqual(kinship('ich', 'tante', {...G, sex: () => ''}).terms, ['Onkel oder Tante']));
 test('jeder Weg verbindet Anfang und Ende', () => { for (const b in T) { const r = kinship('ich', b, G); if (r) { assert.equal(r.path[0], 'ich'); assert.equal(r.path.at(-1), b); } } });
