@@ -495,21 +495,24 @@ function ask(kind, pre) {
   const old = all.filter(ok).sort((x, y) => name(x).localeCompare(name(y), 'de')), ms = b ? mates(b) : [];
   const last = kind === 'parent' ? p.maiden || p.last : kind === 'child' ? (p.sex === 'f' && ms[0] && P(ms[0]).last) || p.last : kind === 'sibling' ? p.maiden || p.last : '';
   const head = {parent: 'Elternteil von ', partner: 'Partner von ', child: 'Kind von ', sibling: 'Geschwister von ', solo: 'Neue Person'}[kind] + (kind === 'solo' ? '' : name(b));
+  const inp = (f, t, c = '', ph = '', v = '') => `<label class="${c}">${t}<input id="d-${f}" value="${esc(v)}" placeholder="${ph}" autocomplete="off"></label>`;
   dlg.innerHTML = `<form method="dialog" id="d-form"><h2>${esc(head)}</h2><div class="g">
 ${old.length ? `<label class="w">Person<select id="d-old"><option value="">Neu anlegen</option>${old.map(i => `<option value="${esc(i)}">${esc([name(i), life(P(i))].filter(Boolean).join(', '))}</option>`).join('')}</select></label>` : ''}
-<div class="g w" id="d-new"><label>Vorname<input id="d-first" autocomplete="off"></label><label>Nachname<input id="d-last" placeholder=" " autocomplete="off" value="${esc(last)}"></label><div class="mf"><label>Geburtsname<input id="d-maiden" placeholder=" " autocomplete="off"></label>${COPY}</div><label>Geboren<input id="d-born" autocomplete="off" placeholder="14.3.1986"></label><div class="w">${sexField('d-sex', '')}</div></div>
 ${kind === 'child' && ms.length ? `<label class="w">Anderer Elternteil<select id="d-with">${ms.map(i => `<option value="${esc(i)}">${esc(name(i))}</option>`).join('')}<option value="">nicht angegeben</option></select></label>` : ''}
 ${kind === 'partner' || (kind === 'parent' && ps[0]) ? `<label class="w">Beziehung${kind === 'parent' ? ' zu ' + esc(name(ps[0])) : ''}<select id="d-type">${typeOptions('married')}</select></label>` : ''}
+<div class="g w" id="d-new">${inp('first', 'Vorname')}${inp('last', 'Nachname', '', ' ', last)}${inp('nick', 'Spitzname')}<div class="mf">${inp('maiden', 'Geburtsname', '', ' ')}${COPY}</div><div class="w">${sexField('d-sex', '')}</div>
+${inp('born', 'Geboren', '', '14.3.1986')}${inp('bornAt', 'Geburtsort')}${inp('died', 'Gestorben', '', '1998 oder ja')}${inp('diedAt', 'Sterbeort')}${inp('job', 'Beruf', 'w')}<label class="w">Notizen<textarea id="d-note"></textarea></label>
+${kind === 'child' || kind === 'sibling' ? '<label class="tick w"><input type="checkbox" id="d-adopted">Adoptiv- oder Pflegekind</label>' : ''}</div>
 </div><div class="foot"><button class="main" value="ok">Hinzufügen</button><button type="button" id="d-no">Abbrechen</button></div></form>`;
-  if (pre) for (const k in pre) if ($(k)) $(k).value = pre[k]; syncSex(dlg.querySelector('.sex'));
+  if (pre) for (const k in pre) if ($(k)) $(k)[$(k).type === 'checkbox' ? 'checked' : 'value'] = pre[k]; syncSex(dlg.querySelector('.sex'));
   const t = () => { $('d-new').hidden = !!$('d-old')?.value; }; $('d-old')?.addEventListener('change', t); t();
   $('d-no').onclick = () => dlg.close(); $('d-form').onsubmit = e => { e.preventDefault(); dlg.close(); create(kind, b); };
   if (!dlg.open) dlg.showModal(); $('d-new').hidden || $('d-first').focus();
 }
-const vals = () => Object.fromEntries([...dlg.querySelectorAll('input,select')].map(e => [e.id, e.value]));
+const vals = () => Object.fromEntries([...dlg.querySelectorAll('input,select,textarea')].map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]));
 dlg.addEventListener('close', () => { asked = null; });
 function create(kind, b) {
-  const v = vals(), id = v['d-old'] || uid(), n = P(id) ? {...P(id)} : clean({first: v['d-first'], last: v['d-last'], maiden: v['d-maiden'], born: v['d-born'], sex: v['d-sex']}), c = {}, ps = P(id) ? parents(id) : [];
+  const v = vals(), id = v['d-old'] || uid(), n = P(id) ? {...P(id)} : clean({...Object.fromEntries(FIELDS.map(f => [f, v['d-' + f]])), adopted: v['d-adopted']}), c = {}, ps = P(id) ? parents(id) : [];
   if (kind !== 'solo' && !P(b)) return;
   if (kind === 'parent') { const q = parents(b); c['people/' + b] = {...P(b), parents: [...q, id]}; if (q[0] && !docs()[ukey(q[0], id)]) c[ukey(q[0], id)] = {a: q[0], b: id, type: v['d-type'] || 'married'}; }
   if (kind === 'child') { const w = v['d-with']; n.parents = [...new Set([...ps, b, ...(w && !reach(w, parents).has(id) ? [w] : [])])].slice(0, 2); }
