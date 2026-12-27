@@ -18,7 +18,7 @@ const MERGE = (() => {
   }
 
   // Vorschläge für gleiche Personen, bester zuerst: [{a, b, score, sure, why}]. pairs: schon bestätigt, {b: a}
-  function suggest(A, B, pairs = {}) {
+  function suggest(A, B, pairs = {}, links = new Set()) { // links: 'b|a' schon verknüpfter Personen
     const a = open(A), b = open(B), taken = new Set(Object.values(pairs)), out = [];
     const facts = T => new Map(T.ids.map(i => { const p = T.P(i); return [i, {p, first: norm(p.first), words: norm(p.first).split(' ').filter(Boolean), sur: [norm(p.last), norm(p.maiden)].filter(Boolean), born: year(p.born), died: year(p.died),
       near: new Set([...T.parents(i), ...T.kids(i), ...T.mates(i)].map(n => norm(T.P(n).first)).filter(Boolean))}]; }));
@@ -26,7 +26,7 @@ const MERGE = (() => {
     for (const j of b.ids) { if (j in pairs) continue; const y = FB.get(j);
       for (const i of a.ids) { if (taken.has(i)) continue; const x = FA.get(i), why = []; let s = 0;
         if (x.p.sex && y.p.sex && x.p.sex !== y.p.sex) continue;
-        const twin = i === j && !LINKID.test(i); if (twin) { s += 10; why.push('aus demselben Stammbaum'); }
+        const tied = links.has(j + '|' + i), twin = tied || (i === j && !LINKID.test(i)); if (twin) { s += 10; why.push(tied ? 'verknüpft' : 'aus demselben Stammbaum'); }
         const kin = [['parents', 'Elternteil'], ['kids', 'Kind'], ['mates', 'Partner']].filter(([r]) => b[r](j).some(n => pairs[n] && a[r](i).includes(pairs[n]))).map(r => r[1]);
         const whole = x.first && x.first === y.first, part = !whole && x.words.some(w => y.words.includes(w));
         if (!whole && !part && !twin && !(kin.length && x.born && x.born === y.born)) continue;
@@ -50,6 +50,14 @@ const MERGE = (() => {
     return [x, true];
   }
 
+  // Angaben zweier Einträge derselben Person; Eltern usw. bleiben vom ersten. pick(feld) === 'b' nimmt bei Widerspruch den zweiten
+  function blend(p, q, pick) {
+    const person = {...p}, conflicts = [];
+    for (const f of FIELDS) { const [v, clash] = join(f, p[f], q[f]); if (clash) conflicts.push({field: f, a: p[f], other: q[f]}); const w = clash && pick(f) === 'b' ? q[f] : v; if (w) person[f] = w; }
+    const s = String(p.note || '').trim(), t = String(q.note || '').trim(); if (t && !s.includes(t)) person.note = s && !t.includes(s) ? s + '\n' + t : t;
+    return {person, conflicts};
+  }
+
   // pairs {b: a}; pick {'a|feld' oder 'unions/…': 'b'} entscheidet Widersprüche für den zweiten Stammbaum; uid liefert neue IDs
   function merge(A, B, pairs, pick, uid) {
     const a = open(A), b = open(B), to = {}, docs = {}, conflicts = [], crowded = [];
@@ -57,11 +65,8 @@ const MERGE = (() => {
     for (const i of a.ids) docs['people/' + i] = {...a.P(i), parents: a.parents(i)};
     for (const j of b.ids) { const i = to[j], q = b.P(j), ps = b.parents(j).map(p => to[p]);
       if (!pairs[j]) { docs['people/' + i] = {...q, parents: ps}; continue; }
-      const n = docs['people/' + i];
-      for (const f of FIELDS) { const [v, clash] = join(f, n[f], q[f]), k = i + '|' + f;
-        if (clash) conflicts.push({key: k, id: i, b: j, field: f, a: n[f], other: q[f]});
-        const w = clash && pick[k] === 'b' ? q[f] : v; if (w) n[f] = w; }
-      const s = String(n.note || '').trim(), t = String(q.note || '').trim(); if (t && !s.includes(t)) n.note = s && !t.includes(s) ? s + '\n' + t : t;
+      const r = blend(docs['people/' + i], q, f => pick[i + '|' + f]), n = docs['people/' + i] = r.person;
+      conflicts.push(...r.conflicts.map(c => ({...c, key: i + '|' + c.field, id: i, b: j})));
       if (q.adopted) n.adopted = true;
       const all = [...new Set([...n.parents, ...ps])]; n.parents = all.slice(0, 2); if (all.length > 2) crowded.push({id: i, lost: all.slice(2)}); }
     for (const u of a.unions) docs[ukey(u.a, u.b)] = {...u};
@@ -105,6 +110,6 @@ const MERGE = (() => {
       else rest[k] = d; }
     return {part, rest};
   }
-  return {suggest, merge, branches, split};
+  return {suggest, blend, merge, branches, split};
 })();
 if (typeof module !== 'undefined') module.exports = MERGE;
