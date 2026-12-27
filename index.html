@@ -9,7 +9,7 @@
 --ground:light-dark(#cfe4ad,#10261a);--band:light-dark(#c1da9b,#152f20);--line:light-dark(#275437,#8fbd7d);
 --card:light-dark(#ffffff,#234332);--ink:light-dark(#14291c,#f0f6e9);--soft:light-dark(#4d6353,#b4c9b3);
 --bar:light-dark(#17452f,#0a1a11);--barink:#f4fae9;--barfield:light-dark(#0f3423,#183424);
---red:light-dark(#c4203f,#ff7288);--redink:light-dark(#ffffff,#2a060d);--panel:light-dark(#ffffff,#172f22);--edge:light-dark(#c3d2bd,#3c5a48);--field:light-dark(#f5f9ef,#10241a)}
+--ring:light-dark(#8a5a00,#f2c95c);--red:light-dark(#c4203f,#ff7288);--redink:light-dark(#ffffff,#2a060d);--panel:light-dark(#ffffff,#172f22);--edge:light-dark(#c3d2bd,#3c5a48);--field:light-dark(#f5f9ef,#10241a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -38,12 +38,13 @@ header :focus-visible{outline-color:#ffb3c0}
 .pop button:hover,.pop button:focus-visible{background:var(--field)}
 .pop p{padding:8px 14px;color:var(--soft)}
 .pop .t{display:flex;align-items:center;gap:4px}.pop .t [data-tree]{flex:1;padding-block:6px;overflow-wrap:anywhere;font-weight:700}.pop .t [aria-current]{color:var(--red)}.pop .t small{display:block;font-size:13px;font-weight:400;color:var(--soft)}.pop .t .icon{display:grid;width:44px;flex:none;padding:0}
-.drop{position:relative}.slim{display:none}
-#mode{flex:0 1 155px;width:auto}
+.drop{position:relative}.slim{display:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .icon{width:44px;padding:0;display:grid;place-items:center}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #note{background:var(--red);color:var(--redink);padding:6px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-weight:500}
 #note button{border-color:currentColor;min-height:44px}
+#focus{background:var(--card);padding:6px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-weight:700}
+.foot button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 main{flex:1;display:flex;min-height:0;position:relative}
 #stage{flex:1;position:relative;overflow:hidden}
 #svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -92,13 +93,12 @@ header button[aria-pressed=true]{background:var(--barink);color:#14291c}
 #kin .icon{flex:none}
 @media(max-width:760px){
 main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top:1px solid var(--edge)}
-#title{flex:1 1 calc(100% - 150px);font-size:22px}.find{flex:1 1 120px}#mode{flex:1 1 110px}header{gap:6px;padding:6px 16px 10px}header>button:not(.icon),.drop>button{padding:0 10px}.wide{display:none}.slim{display:inline}}
+#title{flex:1 1 calc(100% - 150px);font-size:22px}.find{flex:1 1 120px}header{gap:6px;padding:6px 16px 10px}header>button:not(.icon),.drop>button{padding:0 10px}.wide{display:none}.slim{display:block}#new{min-width:52px;display:grid;place-items:center}}
 </style></head><body>
 <header>
 <input id="title" aria-label="Name des Stammbaums" placeholder="Unser Stammbaum" maxlength="80">
 <div id="treebox" style="position:relative" hidden><button id="trees" aria-haspopup="true" aria-expanded="false">Stammbäume</button><div id="treelist" class="pop" hidden></div></div>
 <div class="find"><input id="q" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"><div id="hits" class="pop" hidden></div></div>
-<select id="mode" aria-label="Ansicht"><option value="all">Alle Personen</option><option value="up">Nur Vorfahren</option><option value="down">Nur Nachkommen</option></select>
 <button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
 <button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
 <div class="drop"><button id="imp" aria-haspopup="true" aria-expanded="false">Import</button><div class="pop" hidden>
@@ -106,9 +106,10 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <div class="drop"><button id="exp" aria-haspopup="true" aria-expanded="false">Export</button><div class="pop" hidden>
 <button data-f="link" hidden>Link zum Teilen</button><button data-f="png">Bild (PNG)</button><button data-f="svg">Vektorgrafik (SVG)</button><button data-f="json">Sicherung (JSON)</button><button data-f="ged">GEDCOM (als .txt)</button></div></div>
 <button id="rel" aria-pressed="false">Verwandtschaft</button>
-<button id="new" class="main" aria-label="Person anlegen"><span class="wide">Person anlegen</span><span class="slim">+ Person</span></button>
+<button id="new" class="main" aria-label="Person anlegen" title="Person anlegen"><span class="wide">Person anlegen</span><svg class="slim" viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="4"/><path d="M2.5 20.5c0-4.5 3-7 7.5-7 1.6 0 3 .3 4.1.9M18.5 14.5v7M15 18h7"/></svg></button>
 </header>
 <div id="note" hidden><span>Beispielfamilie, frei erfunden. Änderungen hier werden nicht gespeichert.</span><button id="leave">Zum eigenen Stammbaum</button></div>
+<div id="focus" hidden><span id="focus-t"></span><button id="focus-x">Alle Personen zeigen</button></div>
 <main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
 <div id="state" role="status"></div>
 <div id="kin" role="status" hidden></div>

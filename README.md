@@ -13,7 +13,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 ## Darstellung
 
 - Avatarfarbe: eine Farbe je Familienname, der Geburtsname zählt vor dem Nachnamen. Grau heißt: beide fehlen.
-- Linie zwischen zwei Personen: durchgezogen für Partnerschaft und Ehe, `/` getrennt, `//` geschieden, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
+- Linie zwischen zwei Personen: durchgezogen für Partnerschaft, mit Ringen für Ehe, `/` getrennt, `//` geschieden, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
 - Gepunktete Linie zu einem Kind: Adoptiv- oder Pflegekind.
 
 ## Daten

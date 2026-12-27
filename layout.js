@@ -1,7 +1,7 @@
 // Ordnet Personen in Generationen an. Reine Funktion, ohne DOM.
 const CARD = {w: 226, h: 78};
 function layoutTree(ids, parentsOf, unions, yearOf) {
-  const W = CARD.w, H = CARD.h, IN = 34, has = new Set(ids);
+  const W = CARD.w, H = CARD.h, IN = 44, has = new Set(ids);
   const par = {}, kids = {}, mate = {};
   for (const i of ids) { par[i] = []; kids[i] = []; mate[i] = new Set(); }
   for (const i of ids) for (const p of parentsOf(i)) if (has.has(p) && p !== i) { par[i].push(p); kids[p].push(i); }

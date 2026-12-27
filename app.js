@@ -135,8 +135,8 @@ async function boot() {
 }
 
 // ---- Zeichnen ----
-const LIVE = {ground: 'var(--ground)', band: 'var(--band)', line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', soft: 'var(--soft)', red: 'var(--red)', font: '"Alegreya Sans","Trebuchet MS",sans-serif'};
-const PAPER = {ground: '#cfe4ad', band: '#c1da9b', line: '#275437', card: '#ffffff', ink: '#14291c', soft: '#4d6353', red: '#c4203f', font: 'Arial,Helvetica,sans-serif'};
+const LIVE = {ground: 'var(--ground)', band: 'var(--band)', line: 'var(--line)', card: 'var(--card)', ink: 'var(--ink)', soft: 'var(--soft)', red: 'var(--red)', ring: 'var(--ring)', font: '"Alegreya Sans","Trebuchet MS",sans-serif'};
+const PAPER = {ground: '#cfe4ad', band: '#c1da9b', line: '#275437', card: '#ffffff', ink: '#14291c', soft: '#4d6353', red: '#c4203f', ring: '#8a5a00', font: 'Arial,Helvetica,sans-serif'};
 const HUES = ['#1f6b46', '#a3324a', '#2b5c99', '#94570d', '#6b4594', '#0f6d77', '#7c5a2e', '#b0416f', '#4d661a', '#3d3a8c'];
 const GREY = '#5b6b60';
 const pen = document.createElement('canvas').getContext('2d');
@@ -163,13 +163,13 @@ const G = () => ({parents, kids: kidMap(), unions: unions().map(([, u]) => u), s
 const way = () => kin?.length === 2 ? KIN.kinship(kin[0], kin[1], G()) : null;
 function drawing(C, live) {
   const trail = live && way()?.path || [], onWay = (a, b) => trail.some((i, n) => (i === a && trail[n + 1] === b) || (i === b && trail[n + 1] === a));
-  const {w: W, h: H} = CARD, U = Object.fromEntries(unions().map(([, u]) => [ukey(u.a, u.b), u.type])), o = [];
+  const rings = [], {w: W, h: H} = CARD, U = Object.fromEntries(unions().map(([, u]) => [ukey(u.a, u.b), u.type])), o = [];
   const hue = hues();
   L.top.forEach((y, g) => { if (g % 2 === 0) o.push(`<rect x="${live ? -50000 : -40}" y="${y - 28}" width="${live ? 100000 : L.width + 80}" height="${(L.top[g + 1] ?? y + H + 56) - y}" fill="${C.band}"/>`); });
   const path = (d, x = '') => o.push(`<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2.5" stroke-linecap="round" ${x}/>`);
   for (const f of L.fams) {
     const [a, b] = f.parents, type = b && (U[ukey(a, b)] || 'none'), loose = type === 'none' ? 'stroke-dasharray="6 6"' : ''; // gestrichelt: keine Partnerschaft
-    const slash = (x, y) => { if (type === 'divorced') path(`M${x - 7} ${y + 6}l6 -12M${x + 1} ${y + 6}l6 -12`); if (type === 'separated') path(`M${x - 3} ${y + 6}l6 -12`); }; let y0;
+    const slash = (x, y) => { if (type === 'divorced') path(`M${x - 7} ${y + 6}l6 -12M${x + 1} ${y + 6}l6 -12`); if (type === 'married') rings.push([x, y, L.pos[a].gen]); if (type === 'separated') path(`M${x - 3} ${y + 6}l6 -12`); }; let y0;
     if (f.adj) { const y = L.pos[a].y + H / 2, l = Math.min(L.pos[a].x, L.pos[b].x) + W / 2, r = Math.max(L.pos[a].x, L.pos[b].x) - W / 2; path(`M${l} ${y}H${r}`, loose); y0 = y; slash(f.legs[0], y); }
     else if (f.arc) { const e = f.arc, l = e.xs[e.hub], r = e.xs[e.out], q = 8 * e.dir, z = L.pos[a].y + H; path(`M${l} ${z}V${e.y - 8}Q${l} ${e.y} ${l + q} ${e.y}H${r - q}Q${r} ${e.y} ${r} ${e.y - 8}V${z}`, loose); y0 = e.y; slash((l + f.legs[0]) / 2, y0); }
     else if (f.parents.length > 1) { const m = f.legs[1]; path(`M${f.legs[0]} ${L.pos[a].y + H}V${f.bus}H${m}V${L.pos[b].y + H}`, loose); y0 = f.bus; slash((f.legs[0] + m) / 2, y0); }
@@ -183,6 +183,8 @@ function drawing(C, live) {
       const leg = p => { const n = f.parents.indexOf(p); if (f.arc) line(`M${f.arc.xs[p]} ${L.pos[p].y + H}V${y0}H${x0}`); else if (f.adj) line(`M${L.pos[p].x} ${y0}H${x0}`); else if (b) line(`M${f.legs[n]} ${L.pos[p].y + H}V${f.bus}H${x0}`); };
       if (b && onWay(a, b)) { leg(a); leg(b); }
       for (const k of f.kids) for (const p of f.parents) if (onWay(k, p)) { line(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus)); leg(p); } } }
+  // Eheringe über den Linien, auf einem Feld in der Farbe der Generation
+  for (const [x, y, g] of rings) o.push(`<g fill="none" stroke="${C.ring}" stroke-width="2.4"><rect x="${x - 13}" y="${y - 9}" width="26" height="18" rx="9" fill="${g % 2 ? C.ground : C.band}" stroke="none"/><circle cx="${x - 4.5}" cy="${y}" r="6.5"/><circle cx="${x + 4.5}" cy="${y}" r="6.5"/></g>`);
   for (const i of L.ids) {
     const p = P(i), {x, y} = L.pos[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i));
     const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -W / 2 + 60, tw = W - 70;
@@ -217,8 +219,7 @@ function render() {
     if (foc) [...svg.querySelectorAll('.p')].find(e => e.dataset.id === foc)?.focus({preventScroll: true}); }
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('new').disabled = !canEdit();
   const t = docs()['meta/tree']?.title || ''; if (document.activeElement !== $('title')) $('title').value = t; $('title').readOnly = !canEdit();
-  kinBox(); $('mode').value = mode; const who = P(root) && mode !== 'all' ? ' von ' + (P(root).first || name(root)) : '';
-  $('mode').options[1].text = 'Vorfahren' + (mode === 'up' ? who : ''); $('mode').options[2].text = 'Nachkommen' + (mode === 'down' ? who : '');
+  kinBox(); $('focus').hidden = mode === 'all'; if (mode !== 'all') $('focus-t').textContent = `Nur ${mode === 'up' ? 'Vorfahren' : 'Nachkommen'} von ${name(root)}`;
   status();
 }
 function fit() { const r = svg.getBoundingClientRect(); if (!L || !r.width) return; const k = Math.min(1.25, (r.width - 48) / (L.width || 1), (r.height - 110) / (L.height || 1)); view = {k: Math.max(.05, k), x: 0, y: 0}; view.x = (r.width - L.width * view.k) / 2; view.y = (r.height - L.height * view.k) / 2; cam(); }
@@ -249,6 +250,9 @@ $('rel').onclick = () => setKin(kin ? null : sel ? [sel] : []);
 
 function select(id) { if (kin) return pickKin(id); flush(); sel = id; if (id && !L?.pos[id] && P(id)) mode = 'all'; render(); panel(); if (id) show(id); }
 
+// Ausschnitt: alle Personen oder nur Vorfahren/Nachkommen der ausgewählten
+function setMode(m) { flush(); if (m !== 'all') root = sel; mode = m; render(); panel(); fit(); }
+
 // ---- Seitenleiste ----
 let timer = 0;
 function flush() { if (timer) { clearTimeout(timer); timer = 0; saveForm(); } }
@@ -274,14 +278,14 @@ ${ps.length ? '<h3>Eltern</h3>' + ps.map(i => row(i, '', '', 'parent')).join('')
 ${mates(sel).length ? '<h3>Partner</h3>' + mates(sel).map(i => { const u = docs()[ukey(sel, i)]; return row(i, '', `<select data-union="${esc(i)}" aria-label="Beziehung zu ${esc(name(i))}" ${ro}>${typeOptions(TYPES[u?.type] ? u.type : 'none')}</select>`, 'partner').replace('class="rel"', 'class="rel pair"').replace(/<button class="icon"[^]*$/, m => u ? m : '</div>'); }).join('') : ''}
 ${kids(sel).length ? '<h3>Kinder</h3>' + kids(sel).map(i => { const o = parents(i).find(q => q !== sel); return row(i, [life(P(i)), o && 'mit ' + (P(o).first || name(o))].filter(Boolean).join(', '), '', 'child'); }).join('') : ''}
 ${sib.length ? '<h3>Geschwister</h3>' + sib.map(i => row(i, KIN.isHalf(sel, i, {parents}) ? 'Halbgeschwister' : '', '', '').replace(/<button class="icon"[^]*$/, '</div>')).join('') : ''}
-<div class="foot"><button data-mode="up">Vorfahren zeigen</button><button data-mode="down">Nachkommen zeigen</button><button data-kin>Verwandtschaft zu …</button>${ed ? '<button id="del">Person löschen</button>' : ''}</div>`;
+<div class="foot">${[['up', 'Nur Vorfahren'], ['down', 'Nur Nachkommen']].map(([m, t]) => `<button data-mode="${m}" aria-pressed="${mode === m && root === sel}">${t}</button>`).join('')}<button data-kin>Verwandtschaft zu …</button>${ed ? '<button id="del">Person löschen</button>' : ''}</div>`;
   aside.scrollTop = top; hueNote(sel); warn(sel); if (was) requestAnimationFrame(() => sel && show(sel));
 }
 aside.addEventListener('input', e => { if (e.target.id?.startsWith('f-')) { clearTimeout(timer); timer = setTimeout(flush, 500); } });
 aside.addEventListener('change', e => { const u = e.target.dataset.union; if (u) { if (e.target.value) { commit({[ukey(sel, u)]: {a: sel, b: u, type: e.target.value}}); panel(); } } else flush(); });
 aside.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; flush();
   if (b.id === 'close') select(null); else if (b.id === 'del') { const n = name(sel); drop(sel); toast(`${n} gelöscht. Mit „Rückgängig“ zurückholen.`); }
-  else if ('kin' in d) setKin([sel]); else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) { root = sel; mode = d.mode; render(); fit(); }
+  else if ('kin' in d) setKin([sel]); else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) setMode(mode === d.mode && root === sel ? 'all' : d.mode);
   else if (d.cut) { const o = d.id, un = (k, p) => ({['people/' + k]: {...P(k), parents: parents(k).filter(q => q !== p)}});
     commit(d.cut === 'parent' ? un(sel, o) : d.cut === 'child' ? un(o, sel) : {[ukey(sel, o)]: null}); panel(); toast(`Verbindung gelöscht. ${name(o)} bleibt im Stammbaum.`); } });
 function drop(id) { const c = {['people/' + id]: null}; for (const k of kids(id)) c['people/' + k] = {...P(k), parents: parents(k).filter(p => p !== id)}; for (const [k, u] of unions()) if (u.a === id || u.b === id) c[k] = null; commit(c); panel(); }
@@ -434,7 +438,7 @@ $('treelist').onclick = e => { const b = e.target.closest('button'); if (!b) ret
 // ---- Bedienung ----
 $('undo').onclick = undo; $('redo').onclick = redo; $('zi').onclick = () => zoom(1.25); $('zo').onclick = () => zoom(.8); $('fit').onclick = fit; $('leave').onclick = () => setDemo(false); $('new').onclick = () => { if (kin) setKin(null); flush(); ask('solo'); };
 $('title').onchange = e => commit({'meta/tree': {title: e.target.value.trim()}}); $('title').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('mode').onchange = e => { mode = e.target.value; if (mode !== 'all') { root = sel || (P(root) ? root : L?.ids[mode === 'up' ? L.ids.length - 1 : 0]); } render(); fit(); };
+$('focus-x').onclick = () => setMode('all');
 $('first').onsubmit = e => { e.preventDefault(); const n = clean({first: $('s-first').value, last: $('s-last').value, maiden: $('s-maiden').value, born: $('s-born').value}); if (!n.first && !n.last && !n.maiden) { $('s-first').focus(); return toast('Bitte mindestens einen Namen eintragen.'); } const id = uid(); kin = null; n.parents = []; commit({['people/' + id]: n}); e.target.reset(); select(id); };
 // Aufklappmenüs Import und Export; keep(…) hält ein Menü im sichtbaren Bereich
 const drops = [...document.querySelectorAll('.drop')];
