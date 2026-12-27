@@ -6,6 +6,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
+- Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM
@@ -30,6 +31,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `layout.js`: berechnet die Anordnung (reine Funktion, ohne DOM)
 - `app.js`: Daten, Zeichnung, Bedienung, Import und Export
 - `kinship.js`: Verwandtschaftsbezeichnungen (Test: `node --test`)
+- `merge.js`: Zusammenführen und Abtrennen (reine Funktionen)
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
 - `fonts/`: Alegreya Sans, SIL Open Font License

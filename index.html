@@ -9,7 +9,7 @@
 --ground:light-dark(#cfe4ad,#10261a);--band:light-dark(#c1da9b,#152f20);--line:light-dark(#275437,#8fbd7d);
 --card:light-dark(#ffffff,#234332);--ink:light-dark(#14291c,#f0f6e9);--soft:light-dark(#4d6353,#b4c9b3);
 --bar:light-dark(#17452f,#0a1a11);--barink:#f4fae9;--barfield:light-dark(#0f3423,#183424);
---ring:light-dark(#8a5a00,#f2c95c);--red:light-dark(#c4203f,#ff7288);--redink:light-dark(#ffffff,#2a060d);--panel:light-dark(#ffffff,#172f22);--edge:light-dark(#c3d2bd,#3c5a48);--field:light-dark(#f5f9ef,#10241a)}
+--ring:light-dark(#8a5a00,#f2c95c);--move:light-dark(#ffe9ad,#5a4710);--red:light-dark(#c4203f,#ff7288);--redink:light-dark(#ffffff,#2a060d);--panel:light-dark(#ffffff,#172f22);--edge:light-dark(#c3d2bd,#3c5a48);--field:light-dark(#f5f9ef,#10241a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -93,6 +93,10 @@ label.tick{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--
 dialog{border:0;border-radius:10px;background:var(--panel);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}
 dialog::backdrop{background:#06170db0}
 dialog h2{font-size:24px;line-height:1.1;margin-bottom:14px}
+.part{border-top:1px solid var(--edge);padding:8px 0;align-items:start!important;font-weight:700}.tick small{display:block;font-size:14px;font-weight:400;color:var(--soft);overflow-wrap:anywhere}.tick span{flex:1}.tick input{flex:none}
+#aside .part:first-of-type,.top+p+.part{margin-top:12px}.cutn{margin:12px 0;font-size:15px}.cutn i{display:inline-block;width:18px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid var(--ring);border-radius:3px;background:var(--move)}
+dialog.big{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}dialog.big[open]{display:flex;flex-direction:column}.scroll{overflow:auto;min-height:0;margin:0 -6px;padding:0 6px 4px}.big .foot{margin-top:14px;flex:none}
+dialog h3{font-size:18px;margin:18px 0 6px}.gap{margin-top:12px}[data-msure]{margin-bottom:10px}fieldset{border:1px solid var(--edge);border-radius:8px;margin:12px 0 0;padding:4px 12px}legend{font-weight:700;padding:0 4px}
 #toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);z-index:8}
 header button[aria-pressed=true]{background:var(--barink);color:#14291c}
 #kin{position:absolute;left:16px;right:16px;top:16px;margin:auto;width:fit-content;max-width:min(620px,calc(100% - 32px));max-height:60%;overflow:auto;background:var(--panel);border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px #0b2a1850;z-index:4;display:flex;gap:14px;align-items:start}
@@ -105,7 +109,7 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 </style></head><body>
 <header>
 <div id="treebox"><button id="trees" aria-haspopup="true" aria-expanded="false" title="Stammbaum wechseln oder umbenennen"><span id="tname">Stammbaum</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-<div id="treepop" class="pop" hidden><label>Name dieses Stammbaums<input id="title" placeholder="Unser Stammbaum" maxlength="80" autocomplete="off"></label><div id="treelist"></div><button data-f="import">Datei öffnen (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear" hidden>Alle Personen löschen</button></div></div>
+<div id="treepop" class="pop" hidden><label>Name dieses Stammbaums<input id="title" placeholder="Unser Stammbaum" maxlength="80" autocomplete="off"></label><div id="treelist"></div><button data-f="merge">Mit anderem zusammenführen …</button><button data-f="import">Datei öffnen (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear" hidden>Alle Personen löschen</button></div></div>
 <div class="find"><input id="q" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"><div id="hits" class="pop" hidden></div></div>
 <button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
 <button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
@@ -126,5 +130,5 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <div id="toast" role="status" hidden></div></div>
 <aside id="aside" aria-label="Person bearbeiten" hidden></aside></main>
 <dialog id="dlg"></dialog><input type="file" id="up" accept=".json,.ged,.gedcom,.txt" hidden>
-<script src="layout.js?v=566d36d5"></script><script src="kinship.js?v=2b9b22a5"></script><script src="link.js?v=fbc5beb8"></script><script src="age.js?v=54f9d26e"></script><script src="app.js?v=ce509478"></script>
+<script src="layout.js?v=566d36d5"></script><script src="kinship.js?v=2b9b22a5"></script><script src="link.js?v=fbc5beb8"></script><script src="age.js?v=54f9d26e"></script><script src="merge.js?v=5c73016b"></script><script src="app.js?v=b22f42b4"></script>
 </body></html>
