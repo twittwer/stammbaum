@@ -16,6 +16,14 @@ const LINKS = (() => {
   // Geänderte gemeinsame Felder zwischen zwei Ständen einer Person: {feld: neuer Wert oder ''}
   const changes = (old, now) => Object.fromEntries(FIELDS.filter(f => (old?.[f] || '') !== (now?.[f] || '')).map(f => [f, now?.[f] || '']));
   function put(p, ch) { const n = {...p}; for (const f in ch) if (ch[f]) n[f] = ch[f]; else delete n[f]; return n; }
-  return {valid, others, connect, cut, dropTree, changes, put};
+  // Alle Stammbäume, die mit t direkt oder über andere verknüpft sind, samt t
+  function near(groups, t) { const s = new Set([t]); for (let n = 0; n < s.size;) { n = s.size; for (const g of groups) if (g.some(m => s.has(m.t))) g.forEach(m => s.add(m.t)); } return s; }
+  // Für die Datei: t wird zur Position in der Liste der gewählten Stammbäume
+  const pack = (groups, trees) => groups.map(g => g.filter(m => trees.includes(m.t)).map(m => ({t: trees.indexOf(m.t), p: m.p}))).filter(g => g.length > 1);
+  // Aus der Datei: maps[t] = {t: neuer Stammbaum, ids: {alte Person: neue}}. Unpassendes wird ausgelassen
+  function unpack(list, maps) {
+    let out = []; for (const g of Array.isArray(list) ? list : []) { const l = (Array.isArray(g) ? g : []).filter(m => Number.isInteger(m?.t) && maps[m.t] && Object.hasOwn(maps[m.t].ids, String(m.p))).map(m => ({t: maps[m.t].t, p: maps[m.t].ids[m.p]}));
+      for (const m of l.slice(1)) out = connect(out, l[0], m) || out; } return out; }
+  return {near, pack, unpack, valid, others, connect, cut, dropTree, changes, put};
 })();
 if (typeof module !== 'undefined') module.exports = LINKS;

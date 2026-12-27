@@ -10,7 +10,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
-- Export als PNG, SVG, JSON-Sicherung und GEDCOM
+- Export als PNG, SVG, JSON-Sicherung und GEDCOM, mehrere Stammbäume samt Verknüpfungen in einer JSON-Datei
 - Import von JSON-Sicherungen und GEDCOM
 
 ## Darstellung
@@ -21,7 +21,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 
 ## Daten
 
-Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Export“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um. Verknüpfungen zwischen Stammbäumen gibt es nur in diesem Browser, sie stecken weder im Link noch in der Sicherung.
+Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimiert in der Adresszeile hinter dem `#`. Diesen Teil sendet der Browser nicht an den Server. Er steht aber im Browserverlauf, und **wer den Link bekommt, kann alle Angaben lesen**. Ein geöffneter Link wird als neuer Stammbaum angelegt, vorhandene bleiben unverändert. Wer die Browserdaten löscht, löscht auch die Stammbäume: regelmäßig über „Export“ eine Sicherung speichern. Mit ihr zieht der Stammbaum auch auf ein anderes Gerät um. Verknüpfungen zwischen Stammbäumen gibt es nur in diesem Browser, sie stecken weder im Link noch in der Sicherung eines einzelnen Stammbaums. „Mehrere Stammbäume (JSON)“ im Export nimmt sie mit.
 
 ## Entwicklung
 

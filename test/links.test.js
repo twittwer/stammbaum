@@ -6,3 +6,8 @@ test('nur geänderte gemeinsame Felder', () => { const c = K.changes({first: 'A'
 test('beschädigte Daten werden verworfen', () => assert.equal(K.valid([null, [], [m('A1')], [m('A1'), {t: 1}], [m('A1'), m('B1')]]).length, 1));
 test('Angaben zweier Personen vereinen', () => { const r = M.blend({first: 'Ida', born: '1970', note: 'x'}, {first: 'Ida', born: '1971', job: 'Ärztin', note: 'y'}, f => f === 'born' ? 'b' : 'a'); assert.deepEqual(r.conflicts.map(c => c.field), ['born']); assert.deepEqual(r.person, {first: 'Ida', born: '1971', job: 'Ärztin', note: 'x\ny'}); });
 test('verknüpfte Personen werden beim Zusammenführen vorgeschlagen', () => { const s = M.suggest({'people/a': {first: 'Ida'}}, {'people/b': {first: 'Resi'}}, {}, new Set(['b|a'])); assert.ok(s[0].sure); assert.match(s[0].why[0], /verknüpft/); });
+test('Sammlung: verbundene Stammbäume finden, packen, auspacken', () => {
+  const g = [[m('A1'), m('B1')], [m('B2'), m('C2')], [m('D1'), m('E1')]]; assert.deepEqual([...K.near(g, 'A')].sort(), ['A', 'B', 'C']); assert.deepEqual([...K.near([], 'A')], ['A']);
+  const p = K.pack(g, ['B', 'A']); assert.deepEqual(p, [[{t: 1, p: '1'}, {t: 0, p: '1'}]]);
+  const maps = [{t: 'X', ids: {1: 'x1'}}, {t: 'Y', ids: {1: 'y1'}}]; assert.deepEqual(K.unpack(p, maps), [[{t: 'Y', p: 'y1'}, {t: 'X', p: 'x1'}]]);
+  for (const bad of [null, 'x', [null], [[{t: 9, p: '1'}, {t: 0, p: '1'}]], [[{t: 0, p: 'toString'}, {t: 1, p: '1'}]], [[{t: 0, p: '1'}, {t: 0, p: '1'}]]]) assert.deepEqual(K.unpack(bad, maps).filter(x => x.length > 1 && new Set(x.map(z => z.t)).size === x.length), []); });

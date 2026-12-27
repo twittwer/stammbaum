@@ -517,22 +517,29 @@ function writeGed() {
 }
 function readFile(txt) {
   if (/^\uFEFF?\s*0\s+HEAD/.test(txt)) return readGed(txt);
-  const j = JSON.parse(txt); if (j?.format !== 'stammbaum' || typeof j.people !== 'object') throw 0;
+  const j = JSON.parse(txt); if (j?.format !== 'stammbaum' || !j.people || typeof j.people !== 'object') throw 0; return readPlain(j);
+}
+function readPlain(j) {
   const out = {title: String(j.title || '').slice(0, 80), people: {}, unions: []};
   for (const [k, p] of Object.entries(j.people)) out.people[k] = {...clean(p), parents: Array.isArray(p.parents) ? p.parents.filter(x => j.people[x] && x !== k).slice(0, 2) : []};
   for (const u of Array.isArray(j.unions) ? j.unions : []) if (out.people[u?.a] && out.people[u?.b] && u.a !== u.b) out.unions.push({a: u.a, b: u.b, type: TYPES[u.type] ? u.type : 'partner'});
   return out;
 }
-function bring(d, wipe) {
+function fresh(d) { // eingelesener Stammbaum mit neuen IDs
   const m = Object.fromEntries(Object.keys(d.people).map(k => [k, uid()])), c = {};
-  if (wipe) for (const k in docs()) if (!k.startsWith('meta/')) c[k] = null;
   for (const [k, p] of Object.entries(d.people)) c['people/' + m[k]] = {...p, parents: p.parents.map(x => m[x])};
-  for (const u of d.unions) c[ukey(m[u.a], m[u.b])] = {a: m[u.a], b: m[u.b], type: u.type};
+  for (const u of d.unions) c[ukey(m[u.a], m[u.b])] = {a: m[u.a], b: m[u.b], type: u.type}; return {docs: c, ids: m};
+}
+function bring(d, wipe) {
+  const {docs: c, ids: m} = fresh(d);
+  if (wipe) for (const k in docs()) if (!k.startsWith('meta/')) c[k] = null;
   if (d.title && (wipe || !people().length)) c['meta/tree'] = {title: d.title};
   sel = null; mode = 'all'; fitted = false; commit(c); panel(); toast(`${Object.keys(m).length} Personen importiert.`);
 }
 $('up').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const b = await f.arrayBuffer(); let t = new TextDecoder(new Uint8Array(b)[0] === 255 ? 'utf-16le' : 'utf-8').decode(b); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(b);
+    const set = readBundle(t.replace(/^\uFEFF/, '')); if (set) { if (db) return toast('Mehrere Stammbäume gehen nur in der Version im Browser.'); if (!trees().length) return bringBundle(set); const l = set.trees.filter(x => x && Object.keys(x.people).length);
+      return confirmBox(l.length === 1 ? 'Einen Stammbaum importieren?' : `${l.length} Stammbäume importieren?`, `${listed(l.map(x => `„${x.title || 'Ohne Namen'}“`))} ${l.length === 1 ? 'kommt' : 'kommen'} neu dazu. Vorhandene Stammbäume bleiben unverändert.`, [['Importieren', () => bringBundle(set)]]); }
     const d = readFile(t), n = Object.keys(d.people).length; if (!n) throw 0; if (!people().length) return bring(d, true);
     confirmBox(`${n} Personen importieren?`, db || demo ? 'Die Datei kann den jetzigen Stammbaum ersetzen oder zu ihm dazukommen.' : 'Als eigener Stammbaum bleibt der jetzige unverändert.', [...(db || demo ? [] : [['Neuer Stammbaum', () => { addTree(); bring(d, true); }]]), ['Dazunehmen', () => bring(d, false)], ['Ersetzen', () => bring(d, true)]]);
   } catch { toast('Diese Datei ist weder eine Sicherung noch eine GEDCOM-Datei.'); } };
@@ -546,6 +553,41 @@ async function save(kind) {
     const k = Math.min(2.5, 12000 / p.w, 12000 / p.h, Math.sqrt(6e7 / (p.w * p.h))), c = document.createElement('canvas'); c.width = p.w * k; c.height = p.h * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); data = await new Promise(y => c.toBlob(y, 'image/png')); if (!data) throw 0; }
   if (!downloads) return toast('Speichern als Datei ist in dieser Ansicht nicht möglich.');
   await downloads.save({filename: fn, data}); if (kind === 'ged' && !alone) toast('Für andere Programme die Endung .txt in .ged ändern.');
+}
+
+// ---- Mehrere Stammbäume in einer Datei, samt Verknüpfungen ----
+const asFile = d => { const has = k => d['people/' + k]; return {title: d['meta/tree']?.title || '', people: Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith('people/')).map(([k, p]) => [k.slice(7), p])), unions: Object.entries(d).filter(([k, u]) => k.startsWith('unions/') && has(u.a) && has(u.b)).map(([, u]) => u)}; };
+let bu = null; // {l: Verzeichnis, on: Set gewählter Stammbäume, g: Verknüpfungen, die es noch gibt}
+function startBundle() {
+  const l = trees().filter(t => t.n > 0), D = Object.fromEntries(l.map(t => [t.id, treeDocs(t.id)])); asked = null;
+  const g = groups().map(x => x.filter(m => D[m.t]?.['people/' + m.p])).filter(x => x.length > 1);
+  bu = {l, D, g, on: LINKS.near(g, tree)}; if (!D[tree]) bu.on = new Set(); bundleView(); dlg.showModal();
+}
+function bundleView() {
+  const {l, g, on} = bu, foc = document.activeElement?.dataset?.bu, nm = id => `„${l.find(t => t.id === id).name}“`, n = LINKS.pack(g, [...on]).length;
+  const tied = t => [...new Set(g.filter(x => x.some(m => m.t === t)).flat().map(m => m.t))].filter(x => x !== t), lost = [...new Set([...on].flatMap(tied))].filter(x => !on.has(x));
+  dlg.innerHTML = `<h2>Mehrere Stammbäume exportieren</h2><p>Alle gewählten kommen in eine Datei. Beim Öffnen werden sie wieder einzeln angelegt, mit ihren Verknüpfungen.</p><div class="scroll gap">
+${l.map(t => `<label class="tick part"><input type="checkbox" data-bu="${esc(t.id)}" ${on.has(t.id) ? 'checked' : ''}><span>${esc(t.name)}<small>${many(+t.n || 0)}${tied(t.id).length ? ', verknüpft mit ' + esc(listed(tied(t.id).map(nm))) : ''}</small></span></label>`).join('')}</div>
+<p class="gap" role="status">${on.size ? `${on.size === 1 ? '1 Stammbaum' : on.size + ' Stammbäume'}, ${n === 1 ? '1 verknüpfte Person' : n ? n + ' verknüpfte Personen' : 'keine Verknüpfungen'}.` : 'Noch nichts ausgewählt.'}${lost.length ? ` Verknüpfungen zu ${esc(listed(lost.map(nm)))} fehlen dann in der Datei.` : ''}</p>
+<div class="foot"><button class="main" data-buok ${on.size ? '' : 'disabled'}>Datei speichern</button>${on.size < l.length ? '<button data-buall>Alle auswählen</button>' : ''}<button data-mx>Abbrechen</button></div>`;
+  dlg.classList.add('big'); if (foc) [...dlg.querySelectorAll('[data-bu]')].find(e => e.dataset.bu === foc)?.focus();
+}
+async function saveBundle() {
+  const {l, D, g, on} = bu, ids = l.map(t => t.id).filter(t => on.has(t)), day = new Date().toLocaleDateString('sv');
+  await downloads.save({filename: `Stammbäume ${day}.json`, data: JSON.stringify({format: 'stammbaum-sammlung', trees: ids.map(t => asFile(D[t])), links: LINKS.pack(g, ids)}, null, 1)}); dlg.close();
+}
+dlg.addEventListener('close', () => { bu = null; });
+dlg.addEventListener('change', e => { const t = e.target.dataset.bu; if (!bu || !t) return; e.target.checked ? bu.on.add(t) : bu.on.delete(t); bundleView(); });
+dlg.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!bu || !d) return; if ('buall' in d) { bu.on = new Set(bu.l.map(t => t.id)); bundleView(); } else if ('buok' in d) saveBundle().catch(x => { if (x?.code !== 'declined') toast('Die Datei konnte nicht gespeichert werden.'); }); });
+function readBundle(txt) { // null: keine Sammlung
+  let j; try { j = JSON.parse(txt); } catch { return null; } if (j?.format !== 'stammbaum-sammlung') return null; if (!Array.isArray(j.trees)) throw 0;
+  const all = j.trees.map(t => t && typeof t.people === 'object' && t.people ? readPlain(t) : null); if (!all.some(t => t && Object.keys(t.people).length)) throw 0; return {trees: all, links: j.links};
+}
+function bringBundle({trees: l, links}) {
+  const made = [], maps = l.map(t => { if (!t || !Object.keys(t.people).length) return null; const {docs: d, ids} = fresh(t), id = uid(); if (t.title) d['meta/tree'] = {title: t.title}; made.push([id, d]); return {t: id, ids}; });
+  flush(); let n = 0; for (const [id, d] of made) { if (!putTree(id, d)) { for (const [x] of made.slice(0, n + 1)) dropTree(x); return; } n++; }
+  const add = LINKS.unpack(links, maps); if (add.length) write('stammbaum:links', [...groups(), ...add]);
+  openTree(made[0][0]); toast(`${n === 1 ? 'Ein Stammbaum' : n + ' Stammbäume'} importiert${add.length ? `, ${add.length === 1 ? 'eine Person ist' : add.length + ' Personen sind'} verknüpft` : ''}.`);
 }
 
 // ---- Beispiel (frei erfunden) ----
@@ -601,11 +643,11 @@ $('first').onsubmit = e => { e.preventDefault(); const n = clean({first: $('s-fi
 const drops = [...document.querySelectorAll('.drop')];
 function keep(p) { p.style.right = ''; const l = p.getBoundingClientRect().left; if (l < 8) p.style.right = l - 8 + 'px'; }
 const menu = which => drops.forEach(d => { const [b, p] = d.children, on = d === which; p.hidden = !on; b.setAttribute('aria-expanded', on); if (on) keep(p); });
-drops.forEach(d => { d.firstElementChild.onclick = () => { menu(d.lastElementChild.hidden ? d : null); }; });
+drops.forEach(d => { d.firstElementChild.onclick = () => { document.querySelector('[data-f=bundle]').hidden = !linkable() || trees().filter(t => t.n > 0).length < 2; menu(d.lastElementChild.hidden ? d : null); }; });
 document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; const g = b.closest('.g'), l = g.querySelector('[id$="-last"]'), m = g.querySelector('[id$="-maiden"]'); m.value = l.value.trim(); if (m.id === 'f-maiden') saveForm(); if (!e.detail) l.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (!b) return; const box = b.closest('.sex'), i = box.querySelector('input'); i.value = i.value === b.dataset.sex ? '' : b.dataset.sex; syncSex(box); if (i.id === 'f-sex') saveForm(); });
 document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#exp')) menu(null); if (!e.target.closest('#treebox')) treePop(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; treePop(false); flush();
-  if (f === 'demo') setDemo(true); else if (f === 'import') { if (canEdit()) $('up').click(); } else if (!people().length) toast('Der Stammbaum ist noch leer.');
+  if (f === 'demo') setDemo(true); else if (f === 'import') { if (canEdit()) $('up').click(); } else if (f === 'bundle') startBundle(); else if (!people().length) toast('Der Stammbaum ist noch leer.');
   else if (f === 'merge') startMerge(); else if (f === 'link') shareLink().catch(() => toast('Der Link konnte nicht erstellt werden.'));
   else if (f === 'clear') confirmBox('Alle Personen löschen?', `${people().length} Personen und ihre Verbindungen werden entfernt. Rückgängig geht nur, solange diese Seite offen ist.`, [['Alle löschen', () => { sel = null; commit(Object.fromEntries(Object.keys(docs()).filter(k => !k.startsWith('meta/')).map(k => [k, null]))); panel(); }]]);
   else save(f).catch(x => { if (x?.code !== 'declined') toast('Die Datei konnte nicht gespeichert werden.'); }); });
