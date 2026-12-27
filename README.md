@@ -5,7 +5,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Mehrere Partner, Scheidungen, Halbgeschwister, Adoptiv- und Pflegekinder
 - Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
-- Mehrere Stammbäume im selben Browser, Wechsel über „Stammbäume“
+- Mehrere Stammbäume im selben Browser, Wechsel über den Titel
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM
 - Import von JSON-Sicherungen und GEDCOM
@@ -13,7 +13,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 ## Darstellung
 
 - Avatarfarbe: eine Farbe je Familienname, der Geburtsname zählt vor dem Nachnamen. Grau heißt: beide fehlen.
-- Linie zwischen zwei Personen: durchgezogen für Partnerschaft, mit Ringen für Ehe, `/` getrennt, `//` geschieden, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
+- Linie zwischen zwei Personen: durchgezogen für Partnerschaft, mit Ringen für Ehe, durchgestrichene Ringe für geschieden, `/` für getrennt, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
 - Gepunktete Linie zu einem Kind: Adoptiv- oder Pflegekind.
 
 ## Daten
