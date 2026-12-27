@@ -576,7 +576,8 @@ function bring(d, wipe) {
   if (d.title && (wipe || !people().length)) c['meta/tree'] = {title: d.title};
   sel = null; mode = 'all'; fitted = false; commit(c); panel(); toast(`${Object.keys(m).length} Personen importiert.`);
 }
-$('up').onchange = async e => { const f = e.target.files[0], into = wantMerge; wantMerge = false; e.target.value = ''; if (!f) return;
+$('up').onchange = e => { const f = e.target.files[0], into = wantMerge; wantMerge = false; e.target.value = ''; if (f) takeFile(f, into); };
+async function takeFile(f, into) {
   try { const b = await f.arrayBuffer(); let t = new TextDecoder(new Uint8Array(b)[0] === 255 ? 'utf-16le' : 'utf-8').decode(b); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(b);
     const set = readBundle(t.replace(/^\uFEFF/, '')); if (set) { if (db) return toast('Mehrere Stammbäume gehen nur in der Version im Browser.'); const like = set.trees.filter(Boolean).map(x => [overlap(x, docs()), x]).filter(x => x[0]).sort((x, y) => y[0] - x[0])[0]?.[1];
       if (into && !demo) return like ? startSync(like) : toast('In dieser Datei ist kein Stammbaum, der zum geöffneten gehört.'); if (!trees().length) return bringBundle(set); const l = set.trees.filter(x => x && Object.keys(x.people).length);
@@ -585,7 +586,17 @@ $('up').onchange = async e => { const f = e.target.files[0], into = wantMerge; w
     const t0 = bestTree(d); if (!people().length && !t0) return bring(d, true); const here = people().length > 0, own1 = ['Neuer Stammbaum', () => { if (!db) addTree(); bring(d, true); }];
     if (t0) return confirmBox('Änderungen übernehmen?', `Diese Datei gehört zu „${t0.name}“: ${t0.n === 1 ? 'Eine Person ist dieselbe' : t0.n + ' Personen sind dieselben'}. Vor dem Übernehmen siehst du alle Änderungen.`, [[`In „${t0.name}“ übernehmen`, () => startSync(d, t0.id)], ...(db ? [] : [own1]), ...(here ? [['Ersetzen', () => bring(d, true)]] : [])]);
     confirmBox(`${n} Personen importieren?`, db || demo ? 'Die Datei kann den jetzigen Stammbaum ersetzen oder zu ihm dazukommen.' : `Als eigener Stammbaum bleibt „${treeName(own)}“ unverändert. Beim Abgleichen bestätigst du, welche Personen dieselben sind.`, [...(db || demo ? [] : [own1]), ...(demo ? [] : [[`Mit „${treeName(own)}“ abgleichen`, () => startSync(d)]]), ['Dazunehmen', () => bring(d, false)], ['Ersetzen', () => bring(d, true)]]);
-  } catch { toast('Diese Datei ist weder eine Sicherung noch eine GEDCOM-Datei.'); } };
+  } catch { toast('Diese Datei ist weder eine Sicherung noch eine GEDCOM-Datei.'); } }
+// Datei auf die Seite ziehen. Die Fläche liegt über allem, deshalb meldet nur sie das Verlassen des Fensters
+const zone = $('zone'); let zoneT = 0;
+const hasFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
+// Browser melden dragover laufend; bleibt es aus, wurde das Ziehen abgebrochen
+const dragging = e => { if (!hasFile(e)) return; e.preventDefault(); zone.hidden = dlg.open || !canEdit(); e.dataTransfer.dropEffect = zone.hidden ? 'none' : 'copy'; clearTimeout(zoneT); zoneT = setTimeout(() => { zone.hidden = true; }, 1500); };
+addEventListener('dragenter', dragging); addEventListener('dragover', dragging);
+zone.addEventListener('dragleave', () => { zone.hidden = true; });
+addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); const on = !zone.hidden, l = [...e.dataTransfer.files]; zone.hidden = true; if (!on || !l.length) return; // sonst würde der Browser die Datei anzeigen
+  if (l.length > 1) return toast('Bitte immer nur eine Datei ablegen.'); if (!/\.(json|ged|gedcom|txt)$/i.test(l[0].name)) return toast('Das ist keine Stammbaumdatei. Möglich sind JSON und GEDCOM.');
+  menu(null); treePop(false); flush(); if (demo) setDemo(false); takeFile(l[0], false); });
 function picture() { const t = docs()['meta/tree']?.title || '', h = t ? 70 : 0, w = Math.max(L.W + 80, 300), H = L.H + 100 + h; return {w, h: H, s: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="-40 ${-50 - h} ${w} ${H}" font-family="${PAPER.font}"><rect x="-40" y="${-50 - h}" width="${w}" height="${H}" fill="${PAPER.ground}"/>${t ? `<text x="0" y="${-h}" font-size="32" font-weight="700" fill="${PAPER.ink}">${esc(clip(t, '700 32px ' + PAPER.font, w - 80))}</text>` : ''}${drawing(PAPER, false)}</svg>`}; }
 async function save(kind) {
   const base = (docs()['meta/tree']?.title || 'Stammbaum').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Stammbaum'; let data, fn;

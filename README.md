@@ -12,7 +12,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM, mehrere Stammbäume samt Verknüpfungen in einer JSON-Datei
-- Import von JSON-Sicherungen und GEDCOM
+- Import von JSON-Sicherungen und GEDCOM, auch per Drag and Drop auf die Seite
 
 ## Darstellung
 
