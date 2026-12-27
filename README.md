@@ -6,6 +6,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
+- Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM
 - Import von JSON-Sicherungen und GEDCOM
@@ -13,7 +14,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 ## Darstellung
 
 - Avatarfarbe: eine Farbe je Familienname, der Geburtsname zählt vor dem Nachnamen. Grau heißt: beide fehlen.
-- Linie zwischen zwei Personen: durchgezogen für Partnerschaft, mit Ringen für Ehe, durchgestrichene Ringe für geschieden, `/` für getrennt, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
+- Linie zwischen zwei Personen: durchgezogen für Partnerschaft, mit Ringen für Ehe, rot durchgestrichene Ringe für geschieden, roter Strich ohne Ringe für getrennt, gestrichelt für keine Partnerschaft (etwa nur ein gemeinsames Kind).
 - Gepunktete Linie zu einem Kind: Adoptiv- oder Pflegekind.
 
 ## Daten
@@ -23,6 +24,8 @@ Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimier
 ## Entwicklung
 
 Kein Build-Schritt, keine Abhängigkeiten: `index.html` im Browser öffnen.
+
+Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.html` eine Prüfsumme, damit Browser nach einer Änderung keine alten Dateien verwenden. `node --test` prüft das.
 
 - `layout.js`: berechnet die Anordnung (reine Funktion, ohne DOM)
 - `app.js`: Daten, Zeichnung, Bedienung, Import und Export

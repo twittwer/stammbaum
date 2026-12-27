@@ -8,6 +8,8 @@ const typeOptions = on => Object.entries(TYPES).map(([k, t]) => `<option value="
 // Geschlecht: drei Knöpfe, ein Klick auf den aktiven hebt die Wahl auf. Der Wert steht im versteckten Feld.
 const SEXES = [['f', 'weiblich', '<circle cx="12" cy="8.5" r="5.5"/><path d="M12 14v8M8.5 18.5h7"/>'], ['m', 'männlich', '<circle cx="9.5" cy="14.5" r="5.5"/><path d="M13.5 10.5 21 3M15.5 3H21v5.5"/>'],
   ['x', 'divers', '<circle cx="12" cy="12" r="4"/><path d="M12 16v6.5M9.5 19.8h5M15 9l5.5-5.5M16.5 3.5h4v4M9 9 3.5 3.5M7.5 3.5h-4v4M5 8l3-3"/>']];
+// Knopf im Feld Geburtsname; per CSS nur sichtbar, solange es leer und ein Nachname da ist
+const COPY = '<button type="button" class="copy" data-copy aria-label="Nachnamen als Geburtsnamen übernehmen" title="Nachnamen als Geburtsnamen übernehmen"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></svg></button>';
 const sexField = (id, v, off = '') => `<div class="sex" role="group" aria-label="Geschlecht">Geschlecht<input type="hidden" id="${id}" value="${esc(v)}"><div>${SEXES.map(([k, t, d]) => `<button type="button" data-sex="${k}" aria-pressed="${k === v}" aria-label="${t}" title="${t}" ${off}><svg viewBox="0 0 24 24">${d}</svg></button>`).join('')}</div></div>`;
 const syncSex = box => { const v = box.querySelector('input').value; box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sex === v)); };
 
@@ -15,6 +17,7 @@ const syncSex = box => { const v = box.querySelector('input').value; box.querySe
 let own = {}, demo = null, server = {}, ready = false, readonly = false, db = null, downloads = null;
 const pending = new Map(), flying = new Set();
 let past = [], future = [], sel = null, root = null, mode = 'all', L = null, view = {x: 0, y: 0, k: 1}, fitted = false;
+let side = false; try { side = localStorage.getItem('stammbaum:side') === '1'; } catch {} // true: von links nach rechts
 let kin = null; // null: aus, sonst Liste mit 0 bis 2 gewählten Personen
 const docs = () => demo || own;
 const canEdit = () => !!demo || (ready && !readonly);
@@ -152,7 +155,9 @@ function shown() {
 }
 function compute() {
   const ids = shown().sort((a, b) => yr(a) - yr(b) || (a < b ? -1 : 1));
-  L = layoutTree(ids, parents, unions().map(([, u]) => [u.a, u.b]), yr); L.ids = ids;
+  L = layoutTree(ids, parents, unions().map(([, u]) => [u.a, u.b]), yr, side ? {w: CARD.h, h: CARD.w} : CARD); L.ids = ids;
+  // at: obere Mitte jeder Karte auf dem Bild. Von links nach rechts sind x und y der Anordnung vertauscht.
+  L.at = Object.fromEntries(ids.map(i => { const p = L.pos[i]; return [i, side ? {x: p.y + CARD.w / 2, y: p.x - CARD.h / 2} : {x: p.x, y: p.y}]; })); [L.W, L.H] = side ? [L.height, L.width] : [L.width, L.height];
 }
 function elbow(x0, y0, x1, y1, yb) {
   const d = x1 - x0; if (Math.abs(d) < 1) return `M${x0} ${y0}V${y1}`;
@@ -163,13 +168,14 @@ const G = () => ({parents, kids: kidMap(), unions: unions().map(([, u]) => u), s
 const way = () => kin?.length === 2 ? KIN.kinship(kin[0], kin[1], G()) : null;
 function drawing(C, live) {
   const trail = live && way()?.path || [], onWay = (a, b) => trail.some((i, n) => (i === a && trail[n + 1] === b) || (i === b && trail[n + 1] === a));
-  const rings = [], {w: W, h: H} = CARD, U = Object.fromEntries(unions().map(([, u]) => [ukey(u.a, u.b), u.type])), o = [];
+  const rings = [], [W, H] = side ? [CARD.h, CARD.w] : [CARD.w, CARD.h], U = Object.fromEntries(unions().map(([, u]) => [ukey(u.a, u.b), u.type])), o = [];
   const hue = hues();
-  L.top.forEach((y, g) => { if (g % 2 === 0) o.push(`<rect x="${live ? -50000 : -40}" y="${y - 28}" width="${live ? 100000 : L.width + 80}" height="${(L.top[g + 1] ?? y + H + 56) - y}" fill="${C.band}"/>`); });
+  o.push(side ? '<g transform="matrix(0 1 1 0 0 0)">' : '<g>'); // Linien und Streifen in Koordinaten der Anordnung
+  L.top.forEach((y, g) => { if (g % 2 === 0) o.push(`<rect x="${live ? -50000 : -50}" y="${y - 28}" width="${live ? 100000 : Math.max(L.width, 300) + 100}" height="${(L.top[g + 1] ?? y + H + 56) - y}" fill="${C.band}"/>`); });
   const path = (d, x = '') => o.push(`<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2.5" stroke-linecap="round" ${x}/>`);
   for (const f of L.fams) {
     const [a, b] = f.parents, type = b && (U[ukey(a, b)] || 'none'), loose = type === 'none' ? 'stroke-dasharray="6 6"' : ''; // gestrichelt: keine Partnerschaft
-    const slash = (x, y) => { if (type === 'married' || type === 'divorced') rings.push([x, y, L.pos[a].gen, type === 'divorced']); if (type === 'separated') path(`M${x - 3} ${y + 6}l6 -12`); }; let y0;
+    const slash = (x, y) => { if (['married', 'divorced', 'separated'].includes(type)) rings.push([x, y, L.pos[a].gen, type]); }; let y0;
     if (f.adj) { const y = L.pos[a].y + H / 2, l = Math.min(L.pos[a].x, L.pos[b].x) + W / 2, r = Math.max(L.pos[a].x, L.pos[b].x) - W / 2; path(`M${l} ${y}H${r}`, loose); y0 = y; slash(f.legs[0], y); }
     else if (f.arc) { const e = f.arc, l = e.xs[e.hub], r = e.xs[e.out], q = 8 * e.dir, z = L.pos[a].y + H; path(`M${l} ${z}V${e.y - 8}Q${l} ${e.y} ${l + q} ${e.y}H${r - q}Q${r} ${e.y} ${r} ${e.y - 8}V${z}`, loose); y0 = e.y; slash((l + f.legs[0]) / 2, y0); }
     else if (f.parents.length > 1) { const m = f.legs[1]; path(`M${f.legs[0]} ${L.pos[a].y + H}V${f.bus}H${m}V${L.pos[b].y + H}`, loose); y0 = f.bus; slash((f.legs[0] + m) / 2, y0); }
@@ -183,28 +189,30 @@ function drawing(C, live) {
       const leg = p => { const n = f.parents.indexOf(p); if (f.arc) line(`M${f.arc.xs[p]} ${L.pos[p].y + H}V${y0}H${x0}`); else if (f.adj) line(`M${L.pos[p].x} ${y0}H${x0}`); else if (b) line(`M${f.legs[n]} ${L.pos[p].y + H}V${f.bus}H${x0}`); };
       if (b && onWay(a, b)) { leg(a); leg(b); }
       for (const k of f.kids) for (const p of f.parents) if (onWay(k, p)) { line(elbow(x0, y0, L.pos[k].x, L.pos[k].y, f.bus)); leg(p); } } }
-  // Eheringe über den Linien, bei Geschiedenen durchgestrichen, auf einem Feld in der Farbe der Generation
-  for (const [x, y, g, off] of rings) o.push(`<g fill="none" stroke="${off ? C.soft : C.ring}" stroke-width="2.4"><rect x="${x - 13}" y="${y - 9}" width="26" height="18" rx="9" fill="${g % 2 ? C.ground : C.band}" stroke="none"/><circle cx="${x - 4.5}" cy="${y}" r="6.5"/><circle cx="${x + 4.5}" cy="${y}" r="6.5"/>${off ? `<path d="M${x - 11} ${y + 10}L${x + 11} ${y - 10}" stroke="${C.red}" stroke-width="3" stroke-linecap="round"/>` : ''}</g>`);
+  // Zeichen über den Linien: Eheringe, bei Geschiedenen rot durchgestrichen, bei Getrennten nur der rote Strich; auf einem Feld in der Farbe der Generation
+  for (const [x, y, g, t] of rings) o.push(`<g fill="none" stroke="${t === 'divorced' ? C.soft : C.ring}" stroke-width="2.4">${t === 'separated' ? '' : `<rect x="${x - 13}" y="${y - 9}" width="26" height="18" rx="9" fill="${g % 2 ? C.ground : C.band}" stroke="none"/><circle cx="${x - 4.5}" cy="${y}" r="6.5"/><circle cx="${x + 4.5}" cy="${y}" r="6.5"/>`}${t === 'married' ? '' : `<path d="M${x - 11} ${y + 10}L${x + 11} ${y - 10}" stroke="${C.red}" stroke-width="3" stroke-linecap="round"/>`}</g>`);
+  o.push('</g>');
+  const B = CARD.w, T = CARD.h;
   for (const i of L.ids) {
-    const p = P(i), {x, y} = L.pos[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i));
-    const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -W / 2 + 60, tw = W - 70;
+    const p = P(i), {x, y} = L.at[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i));
+    const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -B / 2 + 60, tw = B - 70;
     const sur = [p.last, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden].filter(Boolean).join(' '), l = life(p);
     const rows = [[p.first || (sur ? '' : 'Ohne Namen'), 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
     const ini = ((p.first || '')[0] || '') + ((p.last || '')[0] || '') || '?';
     o.push(`<g transform="translate(${x} ${y})" ${live ? `class="p" data-id="${esc(i)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc([name(i), l].filter(Boolean).join(', '))}"` : ''}>
-<rect class="c" x="${-W / 2}" width="${W}" height="${H}" rx="9" fill="${C.card}" stroke="${on ? C.red : C.line}" stroke-width="${on ? 4 : 1.2}"/>
-<circle cx="${-W / 2 + 31}" cy="${H / 2}" r="20" fill="${hue(p)}"/><text x="${-W / 2 + 31}" y="${H / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${esc(ini.toUpperCase())}</text>`
-      + rows.map((r, k) => `<text x="${tx}" y="${H / 2 - hh / 2 + 15 + k * 20}" font-size="${r[1]}" font-weight="${r[2]}" fill="${r[3]}" xml:space="preserve">${esc(clip(r[0], F(r[1], r[2]), tw))}</text>`).join('') + '</g>');
+<rect class="c" x="${-B / 2}" width="${B}" height="${T}" rx="9" fill="${C.card}" stroke="${on ? C.red : C.line}" stroke-width="${on ? 4 : 1.2}"/>
+<circle cx="${-B / 2 + 31}" cy="${T / 2}" r="20" fill="${hue(p)}"/><text x="${-B / 2 + 31}" y="${T / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${esc(ini.toUpperCase())}</text>`
+      + rows.map((r, k) => `<text x="${tx}" y="${T / 2 - hh / 2 + 15 + k * 20}" font-size="${r[1]}" font-weight="${r[2]}" fill="${r[3]}" xml:space="preserve">${esc(clip(r[0], F(r[1], r[2]), tw))}</text>`).join('') + '</g>');
   }
-  if (live && sel && L.pos[sel] && canEdit()) { const {x, y} = L.pos[sel];
+  if (live && sel && L.at[sel] && canEdit()) { const {x, y} = L.at[sel];
     const b = (k, dx, dy, t) => o.push(`<g class="add" data-add="${k}" role="button" aria-label="${t}" transform="translate(${x + dx} ${y + dy})"><title>${t}</title><circle r="20" fill="transparent"/><circle r="13" fill="${C.red}"/><path d="M-6 0H6M0 -6V6" stroke="var(--redink)" stroke-width="2.5" stroke-linecap="round"/></g>`);
-    if (parents(sel).length < 2) b('parent', 0, 0, 'Elternteil hinzufügen'); b('partner', W / 2, H / 2, 'Partner hinzufügen'); b('child', 0, H, 'Kind hinzufügen'); }
+    if (parents(sel).length < 2) b('parent', side ? -B / 2 : 0, side ? T / 2 : 0, 'Elternteil hinzufügen'); b('partner', side ? 0 : B / 2, side ? T : T / 2, 'Partner hinzufügen'); b('child', side ? B / 2 : 0, side ? T / 2 : T, 'Kind hinzufügen'); }
   return o.join('');
 }
 const cam = () => $('cam')?.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
 function render() {
   if (kin) { kin = kin.filter(P); const w = way(); if (w && mode !== 'all') { const s = new Set(shown()); if (w.path.some(i => !s.has(i))) mode = 'all'; } }
-  const old = sel && L?.pos[sel], real = people().length, foc = document.activeElement?.dataset?.id;
+  const old = sel && L?.at[sel], real = people().length, foc = document.activeElement?.dataset?.id;
   if (sel && !P(sel)) { sel = null; }
   if (mode !== 'all' && !P(root)) { mode = 'all'; }
   queueUrl();
@@ -213,19 +221,20 @@ function render() {
   document.querySelector('.zoom').hidden = blank;
   if (blank) { demo = sample(); const s = sel; sel = null; compute(); svg.innerHTML = `<g id="cam">${drawing(LIVE, false)}</g>`; demo = null; sel = s; svg.setAttribute('aria-hidden', 'true'); fit(); L = null; fitted = false; }
   else { svg.removeAttribute('aria-hidden'); compute();
-    if (old && L.pos[sel]) { view.x += (old.x - L.pos[sel].x) * view.k; view.y += (old.y - L.pos[sel].y) * view.k; }
+    if (old && L.at[sel]) { view.x += (old.x - L.at[sel].x) * view.k; view.y += (old.y - L.at[sel].y) * view.k; }
     svg.innerHTML = `<g id="cam" font-family='${LIVE.font}'>${drawing(LIVE, true)}</g>`; cam();
     if (real && !fitted) { fit(); fitted = true; }
     if (foc) [...svg.querySelectorAll('.p')].find(e => e.dataset.id === foc)?.focus({preventScroll: true}); }
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('new').disabled = !canEdit();
   const t = docs()['meta/tree']?.title || ''; if (document.activeElement !== $('title')) $('title').value = t; $('title').readOnly = !canEdit(); $('tname').textContent = t || (people().length ? treeName(docs()) : ready ? 'Neuer Stammbaum' : 'Stammbaum');
+  $('turn').setAttribute('aria-pressed', side); $('turn').title = side ? 'Von oben nach unten zeichnen' : 'Von links nach rechts zeichnen'; $('turn').setAttribute('aria-label', $('turn').title);
   kinBox(); $('focus').hidden = mode === 'all'; if (mode !== 'all') $('focus-t').textContent = `Nur ${mode === 'up' ? 'Vorfahren' : 'Nachkommen'} von ${name(root)}`;
   status();
 }
-function fit() { const r = svg.getBoundingClientRect(); if (!L || !r.width) return; const k = Math.min(1.25, (r.width - 48) / (L.width || 1), (r.height - 110) / (L.height || 1)); view = {k: Math.max(.05, k), x: 0, y: 0}; view.x = (r.width - L.width * view.k) / 2; view.y = (r.height - L.height * view.k) / 2; cam(); }
+function fit() { const r = svg.getBoundingClientRect(); if (!L || !r.width) return; const k = Math.min(1.25, (r.width - 48) / (L.W || 1), (r.height - 110) / (L.H || 1)); view = {k: Math.max(.05, k), x: 0, y: 0}; view.x = (r.width - L.W * view.k) / 2; view.y = (r.height - L.H * view.k) / 2; cam(); }
 function zoom(f, x, y) { const r = svg.getBoundingClientRect(); x ??= r.width / 2; y ??= r.height / 2; const k = Math.min(3, Math.max(.05, view.k * f)); f = k / view.k; view = {k, x: x - (x - view.x) * f, y: y - (y - view.y) * f}; cam(); }
 function show(id) { // Karte ins Bild holen
-  const p = L?.pos[id]; if (!p) return; const r = svg.getBoundingClientRect(); if (view.k < .55) zoom(.8 / view.k);
+  const p = L?.at[id]; if (!p) return; const r = svg.getBoundingClientRect(); if (view.k < .55) zoom(.8 / view.k);
   const x = view.x + p.x * view.k, y = view.y + (p.y + CARD.h / 2) * view.k, mx = CARD.w / 2 * view.k + 20, my = CARD.h / 2 * view.k + 20;
   if (x < mx || x > r.width - mx) view.x += r.width / 2 - x; if (y < my || y > r.height - my) view.y += r.height / 2 - y; cam(); }
 // ---- Verwandtschaft zweier Personen ----
@@ -245,6 +254,8 @@ function kinBox() {
 }
 function setKin(l) { flush(); kin = l; if (kin) sel = null; render(); if (kin?.[0]) show(kin.at(-1)); }
 function pickKin(id) { if (!id || !P(id)) return; setKin(kin.length === 1 && kin[0] !== id ? [kin[0], id] : [id]); }
+function turn(on) { flush(); side = on; try { localStorage.setItem('stammbaum:side', on ? '1' : '0'); } catch {} render(); fit(); }
+$('turn').onclick = () => turn(!side);
 $('kin').onclick = e => { if (e.target.closest('#kin-x')) setKin(null); };
 $('rel').onclick = () => setKin(kin ? null : sel ? [sel] : []);
 
@@ -271,7 +282,7 @@ function panel() {
   aside.innerHTML = `<div class="top"><div><h2 id="p-name">${esc(name(sel))}</h2><p id="p-age">${esc(ageText(p))}</p></div><button class="icon" id="close" aria-label="Schließen">${X}</button></div>
 <div class="g">${add('parent', 'Elternteil', ps.length > 1)}${add('partner', 'Partner')}${add('child', 'Kind')}${add('sibling', 'Geschwister', !ps.length)}</div>
 <p class="warn" id="p-warn" hidden></p>
-<h3>Angaben</h3><div class="g">${inp('first', 'Vorname')}${inp('last', 'Nachname')}${inp('maiden', 'Geburtsname')}${sexField('f-sex', p.sex || '', ro)}<p class="w" id="p-hue"></p>
+<h3>Angaben</h3><div class="g">${inp('first', 'Vorname')}${inp('last', 'Nachname', '', ' ')}<div class="mf">${inp('maiden', 'Geburtsname', '', ' ')}${ro ? '' : COPY}</div>${sexField('f-sex', p.sex || '', ro)}<p class="w" id="p-hue"></p>
 ${inp('born', 'Geboren', '', '14.3.1986')}${inp('bornAt', 'Geburtsort')}${inp('died', 'Gestorben', '', '1998 oder ja')}${inp('diedAt', 'Sterbeort')}${inp('job', 'Beruf', 'w')}<label class="w">Notizen<textarea id="f-note" ${ro}>${esc(p.note)}</textarea></label>
 ${ps.length ? `<label class="tick w"><input type="checkbox" id="f-adopted" ${p.adopted ? 'checked' : ''} ${ro}>Adoptiv- oder Pflegekind</label>` : ''}</div>
 ${ps.length ? '<h3>Eltern</h3>' + ps.map(i => row(i, '', '', 'parent')).join('') : ''}
@@ -301,7 +312,7 @@ function ask(kind, pre) {
   const head = {parent: 'Elternteil von ', partner: 'Partner von ', child: 'Kind von ', sibling: 'Geschwister von ', solo: 'Neue Person'}[kind] + (kind === 'solo' ? '' : name(b));
   dlg.innerHTML = `<form method="dialog" id="d-form"><h2>${esc(head)}</h2><div class="g">
 ${old.length ? `<label class="w">Person<select id="d-old"><option value="">Neu anlegen</option>${old.map(i => `<option value="${esc(i)}">${esc([name(i), life(P(i))].filter(Boolean).join(', '))}</option>`).join('')}</select></label>` : ''}
-<div class="g w" id="d-new"><label>Vorname<input id="d-first" autocomplete="off"></label><label>Nachname<input id="d-last" autocomplete="off" value="${esc(last)}"></label><label>Geburtsname<input id="d-maiden" autocomplete="off"></label><label>Geboren<input id="d-born" autocomplete="off" placeholder="14.3.1986"></label><div class="w">${sexField('d-sex', '')}</div></div>
+<div class="g w" id="d-new"><label>Vorname<input id="d-first" autocomplete="off"></label><label>Nachname<input id="d-last" placeholder=" " autocomplete="off" value="${esc(last)}"></label><div class="mf"><label>Geburtsname<input id="d-maiden" placeholder=" " autocomplete="off"></label>${COPY}</div><label>Geboren<input id="d-born" autocomplete="off" placeholder="14.3.1986"></label><div class="w">${sexField('d-sex', '')}</div></div>
 ${kind === 'child' && ms.length ? `<label class="w">Anderer Elternteil<select id="d-with">${ms.map(i => `<option value="${esc(i)}">${esc(name(i))}</option>`).join('')}<option value="">nicht angegeben</option></select></label>` : ''}
 ${kind === 'partner' || (kind === 'parent' && ps[0]) ? `<label class="w">Beziehung${kind === 'parent' ? ' zu ' + esc(name(ps[0])) : ''}<select id="d-type">${typeOptions('married')}</select></label>` : ''}
 </div><div class="foot"><button class="main" value="ok">Hinzufügen</button><button type="button" id="d-no">Abbrechen</button></div></form>`;
@@ -379,7 +390,7 @@ $('up').onchange = async e => { const f = e.target.files[0]; e.target.value = ''
     const d = readFile(t), n = Object.keys(d.people).length; if (!n) throw 0; if (!people().length) return bring(d, true);
     confirmBox(`${n} Personen importieren?`, db || demo ? 'Die Datei kann den jetzigen Stammbaum ersetzen oder zu ihm dazukommen.' : 'Als eigener Stammbaum bleibt der jetzige unverändert.', [...(db || demo ? [] : [['Neuer Stammbaum', () => { addTree(); bring(d, true); }]]), ['Dazunehmen', () => bring(d, false)], ['Ersetzen', () => bring(d, true)]]);
   } catch { toast('Diese Datei ist weder eine Sicherung noch eine GEDCOM-Datei.'); } };
-function picture() { const t = docs()['meta/tree']?.title || '', h = t ? 70 : 0, w = Math.max(L.width + 80, 300), H = L.height + 100 + h; return {w, h: H, s: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="-40 ${-50 - h} ${w} ${H}" font-family="${PAPER.font}"><rect x="-40" y="${-50 - h}" width="${w}" height="${H}" fill="${PAPER.ground}"/>${t ? `<text x="0" y="${-h}" font-size="32" font-weight="700" fill="${PAPER.ink}">${esc(clip(t, '700 32px ' + PAPER.font, w - 80))}</text>` : ''}${drawing(PAPER, false)}</svg>`}; }
+function picture() { const t = docs()['meta/tree']?.title || '', h = t ? 70 : 0, w = Math.max(L.W + 80, 300), H = L.H + 100 + h; return {w, h: H, s: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="-40 ${-50 - h} ${w} ${H}" font-family="${PAPER.font}"><rect x="-40" y="${-50 - h}" width="${w}" height="${H}" fill="${PAPER.ground}"/>${t ? `<text x="0" y="${-h}" font-size="32" font-weight="700" fill="${PAPER.ink}">${esc(clip(t, '700 32px ' + PAPER.font, w - 80))}</text>` : ''}${drawing(PAPER, false)}</svg>`}; }
 async function save(kind) {
   const base = (docs()['meta/tree']?.title || 'Stammbaum').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Stammbaum'; let data, fn;
   if (kind === 'json') { fn = base + '.json'; data = JSON.stringify({format: 'stammbaum', title: docs()['meta/tree']?.title || '', people: Object.fromEntries(people().map(i => [i, P(i)])), unions: unions().map(([, u]) => u)}, null, 1); }
@@ -405,7 +416,7 @@ function setDemo(on) { flush(); kin = null; demo = on ? sample() : null; past = 
 let urlOn = false, urlTimer = 0, urlRun = 0;
 function queueUrl() { if (!urlOn) return; clearTimeout(urlTimer); urlTimer = setTimeout(() => writeUrl().catch(() => {}), 400); }
 async function writeUrl() {
-  clearTimeout(urlTimer); const n = ++urlRun, id = tree, h = demo || !people().length ? '' : '#' + await LINK.encode(docs(), {mode, root});
+  clearTimeout(urlTimer); const n = ++urlRun, id = tree, h = demo || !people().length ? '' : '#' + await LINK.encode(docs(), {mode, root, side});
   // history.state merkt sich den Eintrag: Neu laden öffnet ihn wieder, statt einen neuen anzulegen
   if (n === urlRun && (location.hash !== h || history.state?.tree !== id)) history.replaceState({tree: id}, '', location.pathname + location.search + h);
   return location.href;
@@ -417,7 +428,7 @@ async function openUrl() {
     const d = await LINK.decode(h);
     if (count(d.docs)) { flush(); const old = trees().find(t => t.src === h || LINK.equal(treeDocs(t.id), d.docs));
       if (old) { if (old.id !== tree || demo) openTree(old.id); } else addTree(d.docs, h);
-      if (P(d.root)) { ({mode, root} = d); fitted = false; render(); }
+      if (d.side !== side) turn(d.side); if (P(d.root)) { ({mode, root} = d); fitted = false; render(); }
       if (!old) toast(`„${treeName(d.docs)}“ als neuer Stammbaum gespeichert.`); }
   } catch { toast('Der Link ist unvollständig oder beschädigt.'); }
   urlOn = true; queueUrl();
@@ -432,7 +443,7 @@ async function shareLink() {
 if (alone && window.CompressionStream) { document.querySelector('[data-f=link]').hidden = false; addEventListener('hashchange', openUrl); }
 
 const treePop = on => { if (!on && $('treepop').contains(document.activeElement)) document.activeElement.blur(); $('treepop').hidden = !on; $('trees').setAttribute('aria-expanded', on); };
-$('trees').onclick = () => { flush(); $('treelist').hidden = !!db || !ready; treeMenu(); treePop($('treepop').hidden); };
+$('trees').onclick = () => { flush(); $('treelist').hidden = !!db || !ready; document.querySelector('[data-f=clear]').hidden = !db; treeMenu(); treePop($('treepop').hidden); };
 $('treelist').onclick = e => { const b = e.target.closest('button'); if (!b) return; treePop(false); if (b.dataset.kill) killTree(b.dataset.kill); else if (b.dataset.tree) { if (b.dataset.tree !== tree || demo) openTree(b.dataset.tree); } else addTree(); };
 
 // ---- Bedienung ----
@@ -440,13 +451,14 @@ $('undo').onclick = undo; $('redo').onclick = redo; $('zi').onclick = () => zoom
 $('title').onchange = e => commit({'meta/tree': {title: e.target.value.trim()}}); $('title').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); treePop(false); $('trees').focus(); } };
 $('focus-x').onclick = () => setMode('all');
 $('first').onsubmit = e => { e.preventDefault(); const n = clean({first: $('s-first').value, last: $('s-last').value, maiden: $('s-maiden').value, born: $('s-born').value}); if (!n.first && !n.last && !n.maiden) { $('s-first').focus(); return toast('Bitte mindestens einen Namen eintragen.'); } const id = uid(); kin = null; n.parents = []; commit({['people/' + id]: n}); e.target.reset(); select(id); };
-// Aufklappmenüs Import und Export; keep(…) hält ein Menü im sichtbaren Bereich
+// Aufklappmenü Export; keep(…) hält ein Menü im sichtbaren Bereich
 const drops = [...document.querySelectorAll('.drop')];
 function keep(p) { p.style.right = ''; const l = p.getBoundingClientRect().left; if (l < 8) p.style.right = l - 8 + 'px'; }
 const menu = which => drops.forEach(d => { const [b, p] = d.children, on = d === which; p.hidden = !on; b.setAttribute('aria-expanded', on); if (on) keep(p); });
-drops.forEach(d => { d.firstElementChild.onclick = () => { document.querySelector('[data-f=clear]').hidden = !db; menu(d.lastElementChild.hidden ? d : null); }; });
+drops.forEach(d => { d.firstElementChild.onclick = () => { menu(d.lastElementChild.hidden ? d : null); }; });
+document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; const g = b.closest('.g'), l = g.querySelector('[id$="-last"]'), m = g.querySelector('[id$="-maiden"]'); m.value = l.value.trim(); if (m.id === 'f-maiden') saveForm(); if (!e.detail) l.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (!b) return; const box = b.closest('.sex'), i = box.querySelector('input'); i.value = i.value === b.dataset.sex ? '' : b.dataset.sex; syncSex(box); if (i.id === 'f-sex') saveForm(); });
-document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#imp,#exp')) menu(null); if (!e.target.closest('#treebox')) treePop(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; flush();
+document.addEventListener('click', e => { const f = e.target.closest('[data-f]')?.dataset.f; if (!e.target.closest('#exp')) menu(null); if (!e.target.closest('#treebox')) treePop(false); if (!e.target.closest('.find')) $('hits').hidden = true; if (!f) return; treePop(false); flush();
   if (f === 'demo') setDemo(true); else if (f === 'import') { if (canEdit()) $('up').click(); } else if (!people().length) toast('Der Stammbaum ist noch leer.');
   else if (f === 'link') shareLink().catch(() => toast('Der Link konnte nicht erstellt werden.'));
   else if (f === 'clear') confirmBox('Alle Personen löschen?', `${people().length} Personen und ihre Verbindungen werden entfernt. Rückgängig geht nur, solange diese Seite offen ist.`, [['Alle löschen', () => { sel = null; commit(Object.fromEntries(Object.keys(docs()).filter(k => !k.startsWith('meta/')).map(k => [k, null]))); panel(); }]]);

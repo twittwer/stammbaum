@@ -57,6 +57,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .p,.add{cursor:pointer}.p:focus{outline:none}.p:focus-visible .c{stroke:var(--red);stroke-width:3}
 .p[aria-pressed=false]:hover .c{stroke:var(--line);stroke-width:2.5}
 .zoom{position:absolute;left:16px;bottom:16px;display:flex;gap:6px}
+#turn[aria-pressed=false] svg{transform:rotate(-90deg)}
 .zoom button{background:var(--panel)}
 #state{position:absolute;right:16px;top:12px;font-size:14px;color:var(--ink);background:var(--ground);padding:2px 8px;border-radius:6px;display:flex;gap:8px;align-items:center}
 #aside{width:350px;flex:none;background:var(--panel);overflow:auto;padding:16px;border-left:1px solid var(--edge)}
@@ -75,6 +76,9 @@ label.tick{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--
 .rel select{width:132px;font-size:16px}
 .rel .icon{border:0}
 .rel.pair{flex-wrap:wrap}.rel.pair .n{flex:1 1 60%}.rel.pair select{order:3;width:100%;margin-bottom:6px}
+.mf{position:relative}.copy{display:none;position:absolute;right:0;bottom:0;width:44px;height:44px;padding:0;place-items:center;border-color:transparent;background:none;color:var(--ink)}
+.copy svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.g:has([id$="-last"]:not(:placeholder-shown)):has([id$="-maiden"]:placeholder-shown) .copy{display:grid}
 .sex{font-size:14px;color:var(--soft);font-weight:500}.sex div{display:flex;gap:6px;margin-top:3px}
 .sex button{flex:1;padding:0;display:grid;place-items:center;color:var(--ink);background:var(--field)}
 .sex button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
@@ -101,12 +105,10 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 </style></head><body>
 <header>
 <div id="treebox"><button id="trees" aria-haspopup="true" aria-expanded="false" title="Stammbaum wechseln oder umbenennen"><span id="tname">Stammbaum</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-<div id="treepop" class="pop" hidden><label>Name dieses Stammbaums<input id="title" placeholder="Unser Stammbaum" maxlength="80" autocomplete="off"></label><div id="treelist"></div></div></div>
+<div id="treepop" class="pop" hidden><label>Name dieses Stammbaums<input id="title" placeholder="Unser Stammbaum" maxlength="80" autocomplete="off"></label><div id="treelist"></div><button data-f="import">Datei öffnen (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear" hidden>Alle Personen löschen</button></div></div>
 <div class="find"><input id="q" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"><div id="hits" class="pop" hidden></div></div>
 <button id="undo" class="icon" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
 <button id="redo" class="icon" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
-<div class="drop"><button id="imp" class="icon" aria-label="Import" title="Import" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 16V4M7 9l5-5 5 5"/></svg></button><div class="pop" hidden>
-<button data-f="import">Datei öffnen (JSON, GEDCOM)</button><button data-f="demo">Beispiel ansehen</button><button data-f="clear">Alle Personen löschen</button></div></div>
 <div class="drop"><button id="exp" class="icon" aria-label="Export" title="Export" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 4v12M7 11l5 5 5-5"/></svg></button><div class="pop" hidden>
 <button data-f="link" hidden>Link zum Teilen</button><button data-f="png">Bild (PNG)</button><button data-f="svg">Vektorgrafik (SVG)</button><button data-f="json">Sicherung (JSON)</button><button data-f="ged">GEDCOM (als .txt)</button></div></div>
 <button id="rel" aria-pressed="false">Verwandtschaft</button>
@@ -117,12 +119,12 @@ main{flex-direction:column}#aside{width:100%;height:52%;border-left:0;border-top
 <main><div id="stage"><svg id="svg" role="group" aria-label="Stammbaum"></svg>
 <div id="state" role="status"></div>
 <div id="kin" role="status" hidden></div>
-<div class="zoom"><button class="icon" id="zi" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon" id="zo" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="fit">Einpassen</button></div>
+<div class="zoom"><button class="icon" id="zi" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon" id="zo" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="fit">Einpassen</button><button class="icon" id="turn"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5V12M5.5 16.5V12h13v4.5"/></svg></button></div>
 <div id="start" hidden><form id="first"><h1>Mit wem beginnt der Stammbaum?</h1><p>Am besten mit dir. Eltern, Partner und Kinder kommen danach mit einem Klick dazu.</p>
-<div class="g"><label>Vorname<input id="s-first" autocomplete="off"></label><label>Nachname<input id="s-last" autocomplete="off"></label><label>Geburtsname<input id="s-maiden" autocomplete="off"></label><label>Geburtsdatum oder Jahr<input id="s-born" autocomplete="off" placeholder="z. B. 14.3.1986"></label></div>
+<div class="g"><label>Vorname<input id="s-first" autocomplete="off"></label><label>Nachname<input id="s-last" placeholder=" " autocomplete="off"></label><div class="mf"><label>Geburtsname<input id="s-maiden" placeholder=" " autocomplete="off"></label><button type="button" class="copy" data-copy aria-label="Nachnamen als Geburtsnamen übernehmen" title="Nachnamen als Geburtsnamen übernehmen"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/></svg></button></div><label>Geburtsdatum oder Jahr<input id="s-born" autocomplete="off" placeholder="z. B. 14.3.1986"></label></div>
 <div class="foot"><button class="main">Stammbaum beginnen</button><button type="button" data-f="demo">Beispiel ansehen</button><button type="button" data-f="import">Datei importieren</button></div></form></div>
 <div id="toast" role="status" hidden></div></div>
 <aside id="aside" aria-label="Person bearbeiten" hidden></aside></main>
 <dialog id="dlg"></dialog><input type="file" id="up" accept=".json,.ged,.gedcom,.txt" hidden>
-<script src="layout.js"></script><script src="kinship.js"></script><script src="link.js"></script><script src="age.js"></script><script src="app.js"></script>
+<script src="layout.js?v=566d36d5"></script><script src="kinship.js?v=2b9b22a5"></script><script src="link.js?v=fbc5beb8"></script><script src="age.js?v=54f9d26e"></script><script src="app.js?v=1c64170c"></script>
 </body></html>

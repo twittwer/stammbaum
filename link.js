@@ -8,6 +8,7 @@ const LINK = (() => {
     const u = Object.entries(docs).filter(([k, x]) => k.startsWith('unions/') && at.has(x.a) && at.has(x.b)).map(([, x]) => [...[at.get(x.a), at.get(x.b)].sort((a, b) => a - b), Math.max(0, TYPES.indexOf(x.type))]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const o = {t: docs['meta/tree']?.title || '', p, u};
     if (view.mode && view.mode !== 'all' && at.has(view.root)) { o.m = view.mode; o.r = at.get(view.root); }
+    if (view.side) o.d = 1;
     return o;
   }
   function unpack(o) {
@@ -16,7 +17,7 @@ const LINK = (() => {
     o.p.forEach((r, n) => { if (!Array.isArray(r)) throw new Error('Format'); const d = {}; KEYS.forEach((k, i) => { if (typeof r[i] === 'string' && r[i]) d[k] = r[i].slice(0, 5000); }); if (r[10]) d.adopted = true; d.parents = [...new Set(r.slice(11))].filter(x => ok(x) && x !== n).slice(0, 2).map(id); docs['people/' + id(n)] = d; });
     for (const x of o.u) if (Array.isArray(x) && ok(x[0]) && ok(x[1]) && x[0] !== x[1]) { const [a, b] = [id(x[0]), id(x[1])].sort(); docs[`unions/${a}~${b}`] = {a, b, type: TYPES[x[2]] || 'partner'}; }
     if (typeof o.t === 'string' && o.t) docs['meta/tree'] = {title: o.t.slice(0, 80)};
-    return {docs, mode: ok(o.r) && ['up', 'down'].includes(o.m) ? o.m : 'all', root: ok(o.r) ? id(o.r) : null};
+    return {docs, side: o.d === 1, mode: ok(o.r) && ['up', 'down'].includes(o.m) ? o.m : 'all', root: ok(o.r) ? id(o.r) : null};
   }
   async function run(bytes, stream) { const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(), l = []; let n = 0; for (;;) { const {done, value} = await r.read(); if (done) break; n += value.length; if (n > MAX) { r.cancel(); throw new Error('zu groß'); } l.push(value); } return new Uint8Array(await new Blob(l).arrayBuffer()); }
   async function encode(docs, view) {
