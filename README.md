@@ -48,6 +48,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `drive.js`: Abgleich mit einer Datei in Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
+- `datenschutz.html`: Datenschutzerklärung (auch für das Anmeldefenster von Google)
 - `logo/`: Logo „Astfamilie“ als SVG, daraus erzeugte PNGs für Tab, Startbildschirm und Linkvorschau
 - `fonts/`: Alegreya Sans, SIL Open Font License
 
