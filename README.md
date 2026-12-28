@@ -35,7 +35,7 @@ Mehrere Stammbäume samt Verknüpfungen liegen in einer JSON-Datei in Drive. Wer
 
 ## Entwicklung
 
-Kein Build-Schritt, keine Abhängigkeiten: `index.html` im Browser öffnen.
+Keine Abhängigkeiten, zum Entwickeln kein Build-Schritt: `index.html` im Browser öffnen.
 
 Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.html` eine Prüfsumme, damit Browser nach einer Änderung keine alten Dateien verwenden. `node --test` prüft das.
 
@@ -52,6 +52,6 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `logo/`: Logo „Astfamilie“ als SVG, daraus erzeugte PNGs für Tab, Startbildschirm und Linkvorschau
 - `fonts/`: Alegreya Sans, SIL Open Font License
 
-GitHub Pages liefert den Branch `main` direkt aus dem Hauptverzeichnis aus. Die Adresse https://stammbaum.wittwer.tech steht in `CNAME`; https://twittwer.github.io/stammbaum/ leitet dorthin um. Browser speichern Stammbäume je Adresse: vor einem weiteren Umzug exportieren.
+Nach jeder Änderung an `main` prüft und veröffentlicht `.github/workflows/pages.yml` die Seite auf GitHub Pages und trägt dabei den Google-Zugang ein. Ohne die Variable `GOOGLE_CLIENT` ruht dieser Ablauf, dann muss Pages direkt aus dem Branch `main` ausliefern. Die Adresse https://stammbaum.wittwer.tech steht in `CNAME`; https://twittwer.github.io/stammbaum/ leitet dorthin um. Browser speichern Stammbäume je Adresse: vor einem weiteren Umzug exportieren.
 
 Das Symbol im Feld „Geburtsname“ ist `clipboard-copy` von [Lucide](https://lucide.dev) (ISC-Lizenz, siehe `LICENSE-lucide.txt`).

@@ -17,9 +17,13 @@ Einmalig, kostenlos, etwa 15 Minuten. Eine Kreditkarte ist nicht nötig. Google 
 7. **API-Schlüssel anlegen.** https://console.cloud.google.com/apis/credentials öffnen, **Anmeldedaten erstellen**, **API-Schlüssel**. Einschränken:
    - Anwendungseinschränkung **Websites**: `https://stammbaum.wittwer.tech/*` und `https://docs.google.com/*`
    - API-Einschränkung **Schlüssel einschränken**: nur **Google Picker API**
-8. Client-ID und API-Schlüssel in `config.js` eintragen, `sh version.sh` ausführen, committen.
+8. **Bei GitHub hinterlegen.** https://github.com/twittwer/stammbaum/settings/variables/actions öffnen:
+   - Reiter **Variables**, **New repository variable**: Name `GOOGLE_CLIENT`, Wert: Client-ID
+   - Reiter **Secrets**, **New repository secret**: Name `GOOGLE_KEY`, Wert: API-Schlüssel
+9. **Veröffentlichung umstellen.** https://github.com/twittwer/stammbaum/settings/pages öffnen, bei **Source** **GitHub Actions** wählen. Die eigene Domain bleibt eingetragen.
+10. **Starten.** https://github.com/twittwer/stammbaum/actions/workflows/pages.yml öffnen, **Run workflow**. Danach läuft es bei jeder Änderung an `main` von selbst.
 
-Client-ID und API-Schlüssel stehen danach öffentlich in der Seite. Das ist bei Webseiten ohne Server so vorgesehen, deshalb sind die Einschränkungen in Schritt 6 und 7 wichtig. GitHub oder Google melden den Schlüssel eventuell als „öffentlich gefunden“.
+Die Werte stehen so nicht im Repository. In der ausgelieferten Seite (`config.js`) sind sie trotzdem für jeden lesbar, das ist bei Webseiten ohne Server unvermeidbar. Der eigentliche Schutz sind die Einschränkungen in Schritt 6 und 7.
 
 ## Zugriff
 
