@@ -20,6 +20,8 @@ const AGE = (() => {
     // Über 110 ohne Sterbedatum: vermutlich verstorben, nur nicht eingetragen
     return years < 0 || (!dead && years > 110) ? null : {years, about};
   }
-  return {age};
+  // Zum Sortieren: ohne Datum ganz hinten, nur Jahr vor genauen Angaben desselben Jahres
+  const NONE = 99990000, order = born => { const o = parse(born); return o ? o.y * 10000 + (o.m || 0) * 100 + (o.d || 0) : NONE; };
+  return {age, order, NONE};
 })();
 if (typeof module !== 'undefined') module.exports = AGE;

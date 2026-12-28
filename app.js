@@ -26,7 +26,7 @@ const P = id => docs()['people/' + id];
 const people = () => Object.keys(docs()).filter(k => k.startsWith('people/')).map(k => k.slice(7));
 const unions = () => Object.entries(docs()).filter(([k, u]) => k.startsWith('unions/') && P(u.a) && P(u.b));
 const parents = id => { const l = P(id)?.parents; return Array.isArray(l) ? [...new Set(l)].filter(p => p !== id && P(p)).slice(0, 2) : []; };
-const kids = id => people().filter(k => parents(k).includes(id)).sort((a, b) => yr(a) - yr(b));
+const kids = id => people().filter(k => parents(k).includes(id)).sort((a, b) => birth(a) - birth(b));
 const ukey = (a, b) => 'unions/' + [a, b].sort().join('~');
 const mates = id => [...new Set([...unions().flatMap(([, u]) => u.a === id ? [u.b] : u.b === id ? [u.a] : []), ...kids(id).flatMap(k => parents(k)).filter(p => p !== id)])];
 const reach = (id, next) => { const s = new Set(), q = [id]; while (q.length) for (const n of next(q.pop())) if (!s.has(n)) { s.add(n); q.push(n); } return s; };
@@ -34,6 +34,7 @@ const kidMap = () => { const m = {}; for (const i of people()) for (const p of p
 const name = id => { const p = P(id); return p ? [p.first || p.nick, p.last].filter(Boolean).join(' ') || 'Ohne Namen' : ''; };
 const year = s => (String(s || '').match(/\b\d{4}\b/) || [])[0];
 const yr = id => +(year(P(id)?.born) || 9999);
+const birth = id => AGE.order(P(id)?.born);
 const life = p => { const a = AGE.age(p.born, p.died); return [p.born && '* ' + (year(p.born) || p.born), p.died && ('† ' + (year(p.died) || '')).trim()].filter(Boolean).join('   ') + (a ? ` (${a.about ? 'ca. ' : ''}${a.years})` : ''); };
 const ageText = p => { const a = AGE.age(p.born, p.died); if (!a) return ''; const n = `${a.about ? 'etwa ' : ''}${a.years} ${a.years === 1 ? 'Jahr' : 'Jahre'} alt`; return p.died ? 'Wurde ' + n : n[0].toUpperCase() + n.slice(1); };
 
@@ -161,8 +162,8 @@ function shown() {
   return all.filter(i => s.has(i));
 }
 function compute() {
-  const ids = shown().sort((a, b) => yr(a) - yr(b) || (a < b ? -1 : 1));
-  L = layoutTree(ids, parents, unions().map(([, u]) => [u.a, u.b]), yr, side ? {w: CARD.h, h: CARD.w} : CARD); L.ids = ids;
+  const ids = shown().sort((a, b) => birth(a) - birth(b) || (a < b ? -1 : 1));
+  L = layoutTree(ids, parents, unions().map(([, u]) => [u.a, u.b]), birth, side ? {w: CARD.h, h: CARD.w} : CARD); L.ids = ids;
   // at: obere Mitte jeder Karte auf dem Bild. Von links nach rechts sind x und y der Anordnung vertauscht.
   L.at = Object.fromEntries(ids.map(i => { const p = L.pos[i]; return [i, side ? {x: p.y + CARD.w / 2, y: p.x - CARD.h / 2} : {x: p.x, y: p.y}]; })); [L.W, L.H] = side ? [L.height, L.width] : [L.width, L.height];
 }

@@ -11,3 +11,8 @@ test('fünf Partner: alle verbunden, keine Überlappung', () => {
   assert.equal(L.fams.filter(f => f.adj).length, 2); assert.equal(L.fams.filter(f => f.arc).length, 3);
   const xs = ['x', ...'abcde'].map(i => L.pos[i].x).sort((a, b) => a - b); xs.forEach((x, n) => assert.ok(!n || x - xs[n - 1] >= CARD.w));
 });
+test('Kinder stehen nach Geburtsdatum, auch mit Partnern und Schwiegereltern; ohne Datum frei', () => {
+  const par = {opa: [], oma: [], c: ['opa', 'oma'], a: ['opa', 'oma'], b: ['opa', 'oma'], x: [], sv: [], sm: [], y: ['sv', 'sm'], z: ['sv', 'sm'], k2: ['a', 'y'], k1: ['a', 'y'], ohne: ['opa', 'oma']}, born = {a: 19500314, b: 19500601, c: 19550000, y: 19520000, z: 19490000, k1: 19800102, k2: 19800103};
+  const un = [['opa', 'oma'], ['sv', 'sm'], ['a', 'y'], ['b', 'x']], ids = Object.keys(par), L = layoutTree(ids, i => par[i], un, i => born[i] || 99990000), x = i => L.pos[i].x;
+  assert.ok(x('a') < x('b') && x('b') < x('c')); assert.ok(x('z') < x('y')); assert.ok(x('k1') < x('k2')); assert.ok(ids.every(i => Number.isFinite(x(i))));
+});
