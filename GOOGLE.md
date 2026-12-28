@@ -8,9 +8,9 @@ Einmalig, kostenlos, etwa 15 Minuten. Eine Kreditkarte ist nicht nötig. Google 
    - https://console.cloud.google.com/apis/library/picker.googleapis.com (Google Picker API)
 3. **Anmeldefenster beschreiben.** https://console.cloud.google.com/auth/overview öffnen, **Jetzt starten**. App-Name „Stammbaum“, eigene E-Mail als Support-Adresse, Zielgruppe **Extern**, eigene E-Mail als Kontakt, zustimmen, **Erstellen**.
 4. **Veröffentlichen.** https://console.cloud.google.com/auth/audience öffnen, **App veröffentlichen**, bestätigen. Sonst können sich nur eingetragene Testpersonen anmelden, und ihre Erlaubnis läuft nach sieben Tagen ab.
-5. **Client-ID anlegen.** https://console.cloud.google.com/auth/clients öffnen, **Client erstellen**, Typ **Webanwendung**. Unter **Autorisierte JavaScript-Quellen** `https://twittwer.github.io` eintragen (ohne `/stammbaum`, ohne Schrägstrich am Ende). Weiterleitungs-URIs bleiben leer. **Erstellen** und die **Client-ID** kopieren (endet auf `.apps.googleusercontent.com`). Den Clientschlüssel braucht die Seite nicht, er bleibt geheim.
+5. **Client-ID anlegen.** https://console.cloud.google.com/auth/clients öffnen, **Client erstellen**, Typ **Webanwendung**. Unter **Autorisierte JavaScript-Quellen** `https://stammbaum.wittwer.tech` eintragen (ohne Schrägstrich am Ende). Weiterleitungs-URIs bleiben leer. **Erstellen** und die **Client-ID** kopieren (endet auf `.apps.googleusercontent.com`). Den Clientschlüssel braucht die Seite nicht, er bleibt geheim.
 6. **API-Schlüssel anlegen.** https://console.cloud.google.com/apis/credentials öffnen, **Anmeldedaten erstellen**, **API-Schlüssel**. Einschränken:
-   - Anwendungseinschränkung **Websites**: `https://twittwer.github.io/*` und `https://docs.google.com/*`
+   - Anwendungseinschränkung **Websites**: `https://stammbaum.wittwer.tech/*` und `https://docs.google.com/*`
    - API-Einschränkung **Schlüssel einschränken**: nur **Google Picker API**
 7. Client-ID und API-Schlüssel in `config.js` eintragen, `sh version.sh` ausführen, committen.
 

@@ -51,6 +51,6 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `logo/`: Logo „Astfamilie“ als SVG, daraus erzeugte PNGs für Tab, Startbildschirm und Linkvorschau
 - `fonts/`: Alegreya Sans, SIL Open Font License
 
-GitHub Pages liefert den Branch `main` direkt aus dem Hauptverzeichnis aus.
+GitHub Pages liefert den Branch `main` direkt aus dem Hauptverzeichnis aus. Die Adresse https://stammbaum.wittwer.tech steht in `CNAME`; https://twittwer.github.io/stammbaum/ leitet dorthin um. Browser speichern Stammbäume je Adresse: vor einem weiteren Umzug exportieren.
 
 Das Symbol im Feld „Geburtsname“ ist `clipboard-copy` von [Lucide](https://lucide.dev) (ISC-Lizenz, siehe `LICENSE-lucide.txt`).
