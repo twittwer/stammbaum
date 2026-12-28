@@ -155,8 +155,10 @@ function hueNote(id) { const p = P(id), e = $('p-hue'); if (!p || !e) return; e.
 function clip(t, font, w) { pen.font = font; t = String(t); if (pen.measureText(t).width <= w) return t; while (t && pen.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; }
 function shown() {
   const all = people(); if (mode === 'all' || !P(root)) return all;
-  if (mode === 'up') { const s = reach(root, parents); s.add(root); return all.filter(i => s.has(i)); }
-  const s = reach(root, kidMap()); s.add(root); for (const i of [...s]) mates(i).forEach(m => s.add(m)); return all.filter(i => s.has(i));
+  const s = new Set([root]); // up: Vorfahren, down: Nachkommen samt Partnern, both: beides
+  if (mode !== 'up') { for (const i of reach(root, kidMap())) s.add(i); for (const i of [...s]) mates(i).forEach(m => s.add(m)); }
+  if (mode !== 'down') for (const i of reach(root, parents)) s.add(i);
+  return all.filter(i => s.has(i));
 }
 function compute() {
   const ids = shown().sort((a, b) => yr(a) - yr(b) || (a < b ? -1 : 1));
@@ -236,7 +238,7 @@ function render() {
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('note').hidden = !demo; $('new').disabled = !canEdit();
   const t = docs()['meta/tree']?.title || ''; if (document.activeElement !== $('title')) $('title').value = t; $('title').readOnly = !canEdit(); $('tname').textContent = t || (people().length ? treeName(docs()) : ready ? 'Neuer Stammbaum' : 'Stammbaum');
   $('turn').setAttribute('aria-pressed', side); $('turn').title = side ? 'Von oben nach unten zeichnen' : 'Von links nach rechts zeichnen'; $('turn').setAttribute('aria-label', $('turn').title);
-  kinBox(); $('focus').hidden = mode === 'all'; if (mode !== 'all') $('focus-t').textContent = `Nur ${mode === 'up' ? 'Vorfahren' : 'Nachkommen'} von ${name(root)}`;
+  kinBox(); $('focus').hidden = mode === 'all'; if (mode !== 'all') $('focus-t').textContent = `Nur ${{up: 'Vorfahren', down: 'Nachkommen', both: 'Vorfahren und Nachkommen'}[mode]} von ${name(root)}`;
   status();
 }
 function fit() { const r = svg.getBoundingClientRect(); if (!L || !r.width) return; const k = Math.min(1.25, (r.width - 48) / (L.W || 1), (r.height - 110) / (L.H || 1)); view = {k: Math.max(.05, k), x: 0, y: 0}; view.x = (r.width - L.W * view.k) / 2; view.y = (r.height - L.H * view.k) / 2; cam(); }
@@ -299,7 +301,7 @@ ${mates(sel).length ? '<h3>Partner</h3>' + mates(sel).map(i => { const u = docs(
 ${kids(sel).length ? '<h3>Kinder</h3>' + kids(sel).map(i => { const o = parents(i).find(q => q !== sel); return row(i, [life(P(i)), o && 'mit ' + (P(o).first || name(o))].filter(Boolean).join(', '), '', 'child'); }).join('') : ''}
 ${sib.length ? '<h3>Geschwister</h3>' + sib.map(i => row(i, KIN.isHalf(sel, i, {parents}) ? 'Halbgeschwister' : '', '', '').replace(/<button class="icon"[^]*$/, '</div>')).join('') : ''}
 ${linked[sel] ? `<h3>In anderen Stammbäumen</h3>${linkRows(sel)}<p class="hint">Name, Geschlecht, Daten, Beruf und Notizen gelten auch dort.</p>` : ''}
-<div class="foot">${[['up', 'Nur Vorfahren'], ['down', 'Nur Nachkommen']].map(([m, t]) => `<button data-mode="${m}" aria-pressed="${mode === m && root === sel}">${t}</button>`).join('')}<button data-kin>Verwandtschaft zu …</button>${ed ? (db || demo ? '' : '<button data-link>Verknüpfen …</button><button data-split>Hier abtrennen …</button>') + '<button id="del">Person löschen</button>' : ''}</div>`;
+<div class="foot">${[['both', 'Fokussieren', 'Nur Vorfahren und Nachkommen zeigen'], ['up', 'Nur Vorfahren'], ['down', 'Nur Nachkommen']].map(([m, t, h]) => `<button data-mode="${m}" ${h ? `title="${h}"` : ''} aria-pressed="${mode === m && root === sel}">${t}</button>`).join('')}<button data-kin>Verwandtschaft zu …</button>${ed ? (db || demo ? '' : '<button data-link>Verknüpfen …</button><button data-split>Hier abtrennen …</button>') + '<button id="del">Person löschen</button>' : ''}</div>`;
   aside.scrollTop = top; hueNote(sel); warn(sel); if (was) requestAnimationFrame(() => sel && show(sel));
 }
 aside.addEventListener('input', e => { if (e.target.id?.startsWith('f-')) { clearTimeout(timer); timer = setTimeout(flush, 500); } });

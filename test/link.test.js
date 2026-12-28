@@ -7,3 +7,4 @@ test('alle Beziehungsarten bleiben erhalten', async () => { for (const type of [
 test('leerer Stammbaum', async () => assert.deepEqual((await decode(await encode({}))).docs, {}));
 test('kaputte Links werden abgelehnt', async () => { const s = await encode(docs); for (const x of ['', 'b1.', 'b1.%%%', 'xx', s.slice(0, -12)]) await assert.rejects(decode(x)); });
 test('Spitzname bleibt erhalten, Link ohne ihn unverändert', async () => { const d = {...docs, 'people/zz': {...docs['people/zz'], nick: 'Jö'}}, r = (await decode(await encode(d))).docs; assert.ok(equal(r, d)); assert.ok(!equal(docs, d)); assert.deepEqual(Object.values(r).filter(p => p.nick).map(p => [p.first, p.nick]), [['Jörg', 'Jö']]); });
+test('Fokus auf Vorfahren und Nachkommen bleibt im Link', async () => { const d = await decode(await encode(docs, {mode: 'both', root: 'aa'})); assert.equal(d.mode, 'both'); assert.ok(d.root); });

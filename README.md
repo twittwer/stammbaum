@@ -3,7 +3,7 @@
 Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und Geschwister verbinden, und der Baum ordnet sich selbst.
 
 - Mehrere Partner, Scheidungen, Halbgeschwister, Adoptiv- und Pflegekinder
-- Suche, Zoom, Ansicht nach Vorfahren oder Nachkommen, Rückgängig
+- Suche, Zoom, Ansicht nach Vorfahren, Nachkommen oder beidem (Fokussieren), Rückgängig
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen

@@ -19,7 +19,7 @@ const LINK = (() => {
     for (const x of Array.isArray(o.n) ? o.n : []) if (Array.isArray(x) && ok(x[0]) && typeof x[1] === 'string' && x[1]) docs['people/' + id(x[0])].nick = x[1].slice(0, 5000);
     for (const x of o.u) if (Array.isArray(x) && ok(x[0]) && ok(x[1]) && x[0] !== x[1]) { const [a, b] = [id(x[0]), id(x[1])].sort(); docs[`unions/${a}~${b}`] = {a, b, type: TYPES[x[2]] || 'partner'}; }
     if (typeof o.t === 'string' && o.t) docs['meta/tree'] = {title: o.t.slice(0, 80)};
-    return {docs, side: o.d === 1, mode: ok(o.r) && ['up', 'down'].includes(o.m) ? o.m : 'all', root: ok(o.r) ? id(o.r) : null};
+    return {docs, side: o.d === 1, mode: ok(o.r) && ['up', 'down', 'both'].includes(o.m) ? o.m : 'all', root: ok(o.r) ? id(o.r) : null};
   }
   async function run(bytes, stream) { const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(), l = []; let n = 0; for (;;) { const {done, value} = await r.read(); if (done) break; n += value.length; if (n > MAX) { r.cancel(); throw new Error('zu groß'); } l.push(value); } return new Uint8Array(await new Blob(l).arrayBuffer()); }
   async function encode(docs, view) {
