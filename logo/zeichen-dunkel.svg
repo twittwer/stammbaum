@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stammbaum">
+<path d="M16 46V57" stroke="#f4fae9" stroke-width="6" stroke-linecap="round"/>
+<path d="M37 46V57" stroke="#8fbd7d" stroke-width="6" stroke-linecap="round"/>
+<path d="M53 46V57" stroke="#ff7288" stroke-width="6" stroke-linecap="round"/>
+<path d="M17 4c9 0 15 13 15 26S26 50 17 50 2 43 2 30 8 4 17 4Z" fill="#f4fae9"/>
+<path d="M37 19c7 0 11 9 11 18s-4 13-11 13-11-4-11-13 4-18 11-18Z" fill="#8fbd7d"/>
+<path d="M53.5 31c5 0 8 6 8 11.5S59 50 53.5 50 45.5 48 45.5 42.5 48.5 31 53.5 31Z" fill="#ff7288"/>
+<path d="M3 51H61" stroke="#f2c95c" stroke-width="4" stroke-linecap="round"/>
+<path d="M9.5 21q2.7-5 5.4 0M19.6 21q2.7-5 5.4 0" fill="none" stroke="#17452f" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M33 30.5h.01M41 30.5h.01" stroke="#17452f" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M50.5 39.5h.01M56.5 39.5h.01" stroke="#17452f" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M14.3 24h6l-3 5Z" fill="#8a5a00"/>
+<path d="M34.2 34.5h5.6L37 39Z" fill="#f2c95c"/>
+<path d="M51.5 42.5h4l-2 3.2Z" fill="#8a5a00"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stammbaum">
+<rect width="64" height="64" rx="14" fill="#cfe4ad"/>
+<path d="M23 7c10 0 16 13 16 27S33 53 23 53 7 48 7 34 13 7 23 7Z" fill="#275437"/>
+<path d="M47 28c7 0 11 7 11 14s-4 11-11 11-11-4-11-11 4-14 11-14Z" fill="#c4203f"/>
+<path d="M2 54H62" stroke="#8a5a00" stroke-width="6"/>
+<path d="M17 24h.01M29 24h.01" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+<path d="M18 31h10l-5 8Z" fill="#f2c95c"/>
+<path d="M43.5 38h.01M51.5 38h.01" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</svg>

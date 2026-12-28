@@ -1,4 +1,4 @@
-# Stammbaum
+<h1><picture><source srcset="logo/schriftzug-dunkel.svg" media="(prefers-color-scheme: dark)"><img src="logo/schriftzug.svg" alt="Stammbaum" height="72"></picture></h1>
 
 Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und Geschwister verbinden, und der Baum ordnet sich selbst.
 
@@ -48,6 +48,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `drive.js`: Abgleich mit einer Datei in Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
+- `logo/`: Logo „Astfamilie“ als SVG, daraus erzeugte PNGs für Tab, Startbildschirm und Linkvorschau
 - `fonts/`: Alegreya Sans, SIL Open Font License
 
 GitHub Pages liefert den Branch `main` direkt aus dem Hauptverzeichnis aus.
