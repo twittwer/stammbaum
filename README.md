@@ -7,7 +7,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
-- Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen, auf Wunsch samt Partnern und Kindern oder allen Nachkommen
+- Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen, auf Wunsch samt Partnern und allen Nachkommen
 - Eine geteilte und bearbeitete Datei wieder in den eigenen Stammbaum übernehmen, auch wenn beide Seiten weitergearbeitet haben
 - Gemeinsam bearbeiten über eine Datei in Google Drive oder Nextcloud, auch mehrere verknüpfte Stammbäume (optional, Einrichtung: [GOOGLE.md](GOOGLE.md), [NEXTCLOUD.md](NEXTCLOUD.md))
 - Darstellung von oben nach unten oder von links nach rechts

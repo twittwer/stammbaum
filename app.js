@@ -311,7 +311,7 @@ aside.addEventListener('input', e => { if (e.target.id?.startsWith('f-')) { clea
 aside.addEventListener('change', e => { const u = e.target.dataset.union; if (u) { if (e.target.value) { commit({[ukey(sel, u)]: {a: sel, b: u, type: e.target.value}}); panel(); } } else flush(); });
 aside.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; flush();
   if ('cutx' in d) return endCut(); if ('cutok' in d) return doCut(); if ('split' in d) return startCut(); if ('link' in d) return startLink(); if (d.scope) return startLink(d.scope); if (d.goto) return goTo(d.goto, d.p);
-  if (d.unlink) { write('stammbaum:links', LINKS.cut(groups(), {t: d.unlink, p: d.p})); render(); panel(); return toast('Verknüpfung gelöscht. Beide Personen bleiben erhalten, Änderungen gelten nur noch einzeln.'); }
+  if (d.unlink) return unlink(sel, d.unlink);
   if (b.id === 'close') select(null); else if (b.id === 'del') { const n = name(sel); drop(sel); toast(`${n} gelöscht${goneIn.length ? `, auch in ${listed(goneIn.map(t => `„${t}“`))}` : ''}. Mit „Rückgängig“ zurückholen.`); }
   else if ('kin' in d) setKin([sel]); else if (d.go) select(d.go); else if (d.add) ask(d.add); else if (d.mode) setMode(mode === d.mode && root === sel ? 'all' : d.mode);
   else if (d.cut) { const o = d.id, un = (k, p) => ({['people/' + k]: {...P(k), parents: parents(k).filter(q => q !== p)}});
@@ -469,7 +469,7 @@ function spreadFamily(t, old, now) {
   if (r.groups !== g) write('stammbaum:links', r.groups); for (const x in r.docs) setDocs(x, r.docs[x]); return [...new Set(r.gone.map(m => l.find(y => y.id === m.t)?.name))].filter(Boolean);
 }
 let lk = null; // Dialog zum Verknüpfen: {id, l, t, B, p: Person dort oder '+' für neu, level, was: schon verknüpft, pick}
-const SCOPE = ['Nur diese Person', 'Mit Partnern und Kindern', 'Mit allen Nachkommen und deren Partnern'];
+const SCOPE = ['Nur diese Person', 'Mit Partnern und Kindern, ohne Enkel', 'Mit Partnern und Kindern']; // die mittlere gibt es nur noch bei älteren Verknüpfungen
 function startLink(at) {
   const id = sel, l = trees().filter(t => t.id !== tree && t.n > 0); asked = null;
   if (!l.length) { dlg.innerHTML = `<h2>${esc(name(id))} verknüpfen</h2><p>Dafür brauchst du einen zweiten Stammbaum mit mindestens einer Person. Lege ihn im Menü am Titel an oder öffne dort eine Datei.</p><div class="foot"><button class="main" data-mx>Verstanden</button></div>`; return dlg.showModal(); }
@@ -477,17 +477,18 @@ function startLink(at) {
   const best = at || open.map(t => [t.id, linkHits(treeDocs(t.id))[0]]).filter(x => x[1]).sort((x, y) => y[1].score - x[1].score)[0]?.[0] || (open[0] || l[0]).id; linkWith(best); dlg.classList.add('big'); dlg.showModal();
 }
 const linkHits = B => MERGE.suggest({...docs()}, B).filter(o => o.a === lk.id);
-function linkWith(t) { const B = treeDocs(t), was = (linked[lk.id] || []).find(m => m.t === t), hits = linkHits(B); Object.assign(lk, {t, B, hits, was, p: was ? was.p : hits[0]?.sure ? hits[0].b : '', level: was ? was.fam : 1, pick: {}}); linkView(); }
+function linkWith(t) { const B = treeDocs(t), was = (linked[lk.id] || []).find(m => m.t === t), hits = linkHits(B); Object.assign(lk, {t, B, hits, was, p: was ? was.p : hits[0]?.sure ? hits[0].b : '', level: was && !was.fam ? 0 : 2, pick: {}}); linkView(); }
 const linkPlan = () => FAMILY.link({A: docs(), B: lk.B, ta: tree, tb: lk.t, a: lk.id, b: lk.p === '+' ? '' : lk.p, level: lk.level, groups: groups(), pick: lk.pick, uid});
 function linkView() {
   const {id, B, p, hits, was, level} = lk, all = Object.keys(B).filter(k => k.startsWith('people/')).map(k => k.slice(7)), good = new Set(hits.map(o => o.b)), a = treeName(docs()), b = treeName(B), top = dlg.querySelector('.scroll')?.scrollTop || 0;
   const opt = i => `<option value="${esc(i)}" ${i === p ? 'selected' : ''}>${esc([nameIn(B, i), factsIn(B, i)].filter(Boolean).join(', '))}</option>`, rest = all.filter(i => !good.has(i)).sort((x, y) => nameIn(B, x).localeCompare(nameIn(B, y), 'de'));
-  const r = p ? linkPlan() : null, names = (D, l) => l.length > 12 ? listed(l.slice(0, 10).map(i => nameIn(D, i)).concat(`${l.length - 10} weitere`)) : listed(l.map(i => nameIn(D, i))), D = r?.A || docs();
+  const r = p ? linkPlan() : null, off = was?.fam && !level ? FAMILY.linkedKin(docs(), groups(), tree, id, lk.t) : [], names = (D, l) => l.length > 12 ? listed(l.slice(0, 10).map(i => nameIn(D, i)).concat(`${l.length - 10} weitere`)) : listed(l.map(i => nameIn(D, i))), D = r?.A || docs();
   const fresh = r && r.toB.filter(i => p !== '+' || i !== LINKS.others(r.groups, {t: tree, p: id}).find(m => m.t === lk.t)?.p);
   dlg.innerHTML = `<h2>${esc(name(id))} verknüpfen</h2><div class="scroll"><p>Wähle dieselbe Person in einem anderen Stammbaum. Danach gelten Name, Geschlecht, Daten, Beruf und Notizen in beiden.</p>
 <label class="gap">Stammbaum<select id="k-tree">${lk.l.map(t => `<option value="${esc(t.id)}" ${t.id === lk.t ? 'selected' : ''}>${esc(t.name)} (${many(+t.n || 0)})</option>`).join('')}</select></label>
 <label class="gap">Person<select id="k-p" ${was ? 'disabled' : ''}><option value="">Auswählen</option><option value="+" ${p === '+' ? 'selected' : ''}>Dort neu anlegen</option>${hits.length ? `<optgroup label="Vorschläge">${hits.map(o => opt(o.b)).join('')}</optgroup><optgroup label="Alle anderen">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join('')}</select></label>
-<fieldset><legend>Was soll gleich bleiben?</legend>${SCOPE.map((t, n) => `<label class="tick"><input type="radio" name="k-level" value="${n}" ${n === level ? 'checked' : ''}><span>${t}${n === 1 ? '<small>Wer im anderen Stammbaum fehlt, wird dort angelegt. Auch spätere Änderungen kommen dort an.</small>' : ''}</span></label>`).join('')}</fieldset>
+<fieldset><legend>Was soll gleich bleiben?</legend>${[0, 2].map(n => `<label class="tick"><input type="radio" name="k-level" value="${n}" ${n === level ? 'checked' : ''}><span>${SCOPE[n]}${n ? '<small>Auch Enkel und alle weiteren Nachkommen mit ihren Partnern. Wer im anderen Stammbaum fehlt, wird dort angelegt. Auch spätere Änderungen kommen dort an.</small>' : ''}</span></label>`).join('')}</fieldset>
+${off.length ? `<p class="gap"><b>Verknüpfung wird gelöst bei:</b> ${esc(names(docs(), off))}. Alle bleiben in beiden Stammbäumen.</p>` : ''}
 ${r?.matches.length ? `<h3>Wer ist dieselbe Person?</h3>${r.matches.map(m => `<label class="tick part"><input type="checkbox" data-same="${esc(`same|${m.a}|${m.b}`)}" ${m.on ? 'checked' : ''}><span>${esc(nameIn(docs(), m.a))}<small>Hier: ${esc(factsIn(docs(), m.a) || 'keine weiteren Angaben')}</small><small>Dort: ${esc([nameIn(B, m.b), factsIn(B, m.b)].filter(Boolean).join(', '))}</small></span></label>`).join('')}` : ''}
 ${fresh?.length ? `<p class="gap"><b>Neu in „${esc(b)}“:</b> ${esc(names(r.B, fresh))}</p>` : ''}${r?.toA.length ? `<p class="gap"><b>Neu in „${esc(a)}“:</b> ${esc(names(r.A, r.toA))}</p>` : ''}
 ${r ? r.crowded.map(i => `<p class="warn">${esc(nameIn(D, i))} hat in einem der Stammbäume schon andere Eltern eingetragen, die bleiben dort. Prüfe, ob jemand doppelt vorkommt.</p>`).join('') + r.refused.map(x => `<p class="warn">${esc(x.a ? nameIn(D, x.a) : nameIn(r.B, x.b))} kann nicht verknüpft werden, weil in einem Stammbaum schon jemand anderes damit verknüpft ist.</p>`).join('') : ''}
@@ -497,6 +498,7 @@ ${r?.conflicts.length ? `<h3>Welche Angabe stimmt?</h3>${r.conflicts.map((x, n) 
 }
 function doLink() {
   const {id, t, was} = lk, r = linkPlan(), A0 = {...docs()}, B0 = lk.B; if (!LINKS.others(r.groups, {t: tree, p: id}).some(m => m.t === t)) { dlg.close(); return toast('Das geht nicht: In einem der Stammbäume ist schon eine andere Person damit verknüpft.'); }
+  if (was?.fam && !lk.level) r.groups = FAMILY.release(r.groups, tree, FAMILY.linkedKin(docs(), r.groups, tree, id, t), t);
   if (!write('stammbaum:links', r.groups)) return; dlg.close();
   try {
     for (const [x, old, now] of [[t, B0, r.B], [tree, A0, r.A]]) { if (same(old, now)) continue; setDocs(x, now); }
@@ -511,7 +513,12 @@ dlg.addEventListener('change', e => { if (!lk) return; const t = e.target; const
   else if (t.dataset.same) { lk.pick[t.dataset.same] = t.checked; linkView(); back(e => e.dataset.same === t.dataset.same); } else if (t.dataset.pick) lk.pick[t.dataset.pick] = t.value; });
 dlg.addEventListener('click', e => { if (lk?.p && e.target.closest('[data-kok]')) doLink(); });
 const CHAIN = '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>';
-const linkRows = id => (linked[id] || []).map(m => `<div class="rel"><button class="n" data-goto="${esc(m.t)}" data-p="${esc(m.p)}">${esc(m.name)}<small>${SCOPE[m.fam]}. Dort öffnen</small></button><button data-scope="${esc(m.t)}" aria-label="Umfang der Verknüpfung mit ${esc(m.name)} ändern">Umfang</button><button class="icon" data-unlink="${esc(m.t)}" data-p="${esc(m.p)}" aria-label="Verknüpfung mit ${esc(m.name)} löschen" title="Verknüpfung löschen">${BIN}</button></div>`).join('');
+function unlink(id, t) { // eine Person oder mit ihr Partner und Nachkommen
+  const kin = FAMILY.linkedKin(docs(), groups(), tree, id, t), to = trees().find(x => x.id === t)?.name, cut = ids => { write('stammbaum:links', FAMILY.release(groups(), tree, ids, t)); render(); panel(); toast(`${ids.length === 1 ? 'Verknüpfung' : ids.length + ' Verknüpfungen'} gelöst. Alle Personen bleiben erhalten, Änderungen gelten nur noch einzeln.`); };
+  if (!kin.length) return cut([id]); const l = kin.map(name), who = l.length > 8 ? listed(l.slice(0, 6).concat(`${l.length - 6} weitere`)) : listed(l);
+  confirmBox('Verknüpfung lösen?', `Mit „${to}“ sind auch Partner und Nachkommen von ${name(id)} verknüpft: ${who}. Beim Lösen bleiben alle in beiden Stammbäumen.`, [['Auch Partner und Kinder', () => cut([id, ...kin])], ['Nur diese Person', () => cut([id])]]);
+}
+const linkRows = id => (linked[id] || []).map(m => `<div class="rel"><button class="n" data-goto="${esc(m.t)}" data-p="${esc(m.p)}">${esc(m.name)}<small>${SCOPE[m.fam]}. Dort öffnen</small></button><button data-scope="${esc(m.t)}" aria-label="Umfang der Verknüpfung mit ${esc(m.name)} ändern">Umfang</button><button class="icon" data-unlink="${esc(m.t)}" data-p="${esc(m.p)}" aria-label="Verknüpfung mit ${esc(m.name)} lösen" title="Verknüpfung lösen">${BIN}</button></div>`).join('');
 
 // ---- Dialoge ----
 let asked = null;

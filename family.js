@@ -1,5 +1,5 @@
 // Verknüpfungen samt Familie: Partner und Kinder verknüpfter Personen in beiden Stammbäumen gleich halten. Reine Funktionen, ohne DOM.
-// Ein Eintrag {t, p, f} in einer Verknüpfung nimmt teil, wenn f gesetzt ist: 1 = Partner und Kinder, 2 = alle Nachkommen samt Partnern.
+// Ein Eintrag {t, p, f} in einer Verknüpfung nimmt teil, wenn f gesetzt ist: 2 = Partner und alle Nachkommen samt deren Partnern. 1 = nur Partner und Kinder (aus einer früheren Fassung, wird nicht mehr neu vergeben).
 const FAMILY = ((LINKS, MERGE) => {
   const key = i => 'people/' + i, ukey = (a, b) => 'unions/' + [a, b].sort().join('~'), KEEP = /^(?!p\d{6}$)[a-z0-9]{10,20}$/; // eindeutige IDs dürfen im anderen Stammbaum gleich bleiben
   const twin = (G, D, t, i, to) => LINKS.others(G, {t, p: i}).find(m => m.t === to && D[key(m.p)])?.p;
@@ -82,6 +82,13 @@ const FAMILY = ((LINKS, MERGE) => {
     }
     return {groups: G, docs: out, gone};
   }
-  return {link, spread};
+  // Partner und alle Nachkommen (samt Partnern) von id in t, die mit Stammbaum to verknüpft sind, ohne id selbst -> [Person in t]
+  function linkedKin(docs, groups, t, id, to) {
+    const T = MERGE.open(docs), seen = new Set([id]), down = new Set([id]), has = i => LINKS.others(groups, {t, p: i}).some(m => m.t === to);
+    for (const x of down) { for (const m of T.mates(x)) seen.add(m); for (const k of T.kids(x)) { seen.add(k); down.add(k); } }
+    seen.delete(id); return [...seen].filter(has);
+  }
+  const release = (groups, t, ids, to) => ids.reduce((g, p) => { const m = LINKS.others(g, {t, p}).find(x => x.t === to); return m ? LINKS.cut(g, m) : g; }, groups);
+  return {link, spread, linkedKin, release};
 })(typeof LINKS !== 'undefined' ? LINKS : require('./links.js'), typeof MERGE !== 'undefined' ? MERGE : require('./merge.js'));
 if (typeof module !== 'undefined') module.exports = FAMILY;
