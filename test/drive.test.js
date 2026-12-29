@@ -45,7 +45,7 @@ test('Hinzugefügter Stammbaum bleibt, auch wenn jemand anderes zuerst speichert
 const FAM = require('../family.js'), K = require('../links.js');
 function live(s) { s.edit = (t, f) => { const old = clone(s.trees[t]), now = clone(old); f(now); s.trees[t] = now; s.go(t, old, now); }; s.go = (t, old, now) => { const r = FAM.spread({t, old, now, groups: s.g, docs: s.docs, uid}); s.g = r.groups; Object.assign(s.trees, r.docs); };
   const put = s.put; s.put = (t, d) => { const was = clone(s.trees[t] || {}); put(t, d); if (Object.keys(was).length) s.go(t, was, s.trees[t]); }; return s; }
-async function kin() { const r = FAM.link({A: tree(), B: {['people/' + id('z')]: p('Ada')}, ta: T1, tb: T2, a: id('a'), b: id('z'), level: 1, groups: [], uid}), x = await two({[T1]: r.A, [T2]: r.B}, r.groups); live(x.a); live(x.b); return x; }
+async function kin() { const r = FAM.link({A: tree(), B: {['people/' + id('z')]: p('Ada')}, ta: T1, tb: T2, a: id('a'), b: id('z'), family: true, groups: [], uid}), x = await two({[T1]: r.A, [T2]: r.B}, r.groups); live(x.a); live(x.b); return x; }
 const names = (s, t) => Object.values(s.trees[t]).map(v => v.first).filter(Boolean).sort().join(' ');
 test('Familie: neues Kind kommt überall einmal an, auch bei gleichzeitigen Änderungen', async () => {
   const {a, b, f, run} = await kin(); assert.deepEqual(D.pairs(b.g), D.pairs(a.g)); assert.equal(names(b, T2), 'Ada Cem');

@@ -7,10 +7,10 @@
 const DRIVE = ((SYNC, LINKS) => {
   const ID = SYNC.KEEP, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), fail = kind => Object.assign(new Error(kind), {kind});
 
-  // ---- Verknüpfungen als Paare 'baum/person|baum/person', dazu '+baum/person' (Partner und Kinder mit abgleichen) und '++…' (alle Nachkommen) ----
-  const at = m => m.t + '/' + m.p, un = s => { const [t, p] = s.replace(/^\++/, '').split('/'); return {t, p}; };
-  function pairs(groups, ok = () => true) { const out = new Set(); for (const g of groups) { const l = g.filter(ok).map(at).sort(); l.forEach((x, n) => l.slice(n + 1).forEach(y => out.add(x + '|' + y))); if (l.length > 1) for (const m of g.filter(ok)) if (m.f) out.add('+'.repeat(m.f) + at(m)); } return [...out].sort(); }
-  const join = list => list.filter(k => k[0] === '+').sort().reverse().reduce((g, k) => LINKS.flag(g, un(k), k[1] === '+' ? 2 : 1), list.filter(k => k[0] !== '+').reduce((g, k) => LINKS.connect(g, ...k.split('|').map(un)) || g, []));
+  // ---- Verknüpfungen als Paare 'baum/person|baum/person', dazu '+baum/person' (Partner und Nachkommen mit abgleichen) ----
+  const at = m => m.t + '/' + m.p, un = s => { const [t, p] = s.replace(/^\+/, '').split('/'); return {t, p}; };
+  function pairs(groups, ok = () => true) { const out = new Set(); for (const g of groups) { const l = g.filter(ok).map(at).sort(); l.forEach((x, n) => l.slice(n + 1).forEach(y => out.add(x + '|' + y))); if (l.length > 1) for (const m of g.filter(ok)) if (m.f) out.add('+' + at(m)); } return [...out].sort(); }
+  const join = list => list.filter(k => k[0] === '+').reduce((g, k) => LINKS.flag(g, un(k), true), list.filter(k => k[0] !== '+').reduce((g, k) => LINKS.connect(g, ...k.split('|').map(un)) || g, []));
   // Was eine Seite seit dem letzten Abgleich gelöst hat, bleibt gelöst; Neues von beiden kommt dazu
   const mergePairs = (base, a, b) => [...new Set([...a, ...b])].filter(k => !base.includes(k) || (a.includes(k) && b.includes(k))).sort();
 
@@ -19,7 +19,7 @@ const DRIVE = ((SYNC, LINKS) => {
     let j; try { j = JSON.parse(txt); } catch { throw fail('bad'); }
     if (j?.format !== 'stammbaum-sammlung' || !Array.isArray(j.trees) || !j.trees.length) throw fail('bad');
     const raw = {}, trees = {}; for (const t of j.trees) { if (!ID.test(t?.id) || !t.people || typeof t.people !== 'object' || !Object.keys(t.people).every(k => ID.test(k))) throw fail('bad'); raw[t.id] = t; trees[t.id] = store.read(t); }
-    const ids = j.trees.map(t => t.id), groups = (Array.isArray(j.links) ? j.links : []).map(g => (Array.isArray(g) ? g : []).map(m => ({t: ids[m?.t], p: String(m?.p), ...(m?.f === 1 || m?.f === 2 ? {f: m.f} : {})})).filter(m => m.t && trees[m.t]['people/' + m.p]));
+    const ids = j.trees.map(t => t.id), groups = (Array.isArray(j.links) ? j.links : []).map(g => (Array.isArray(g) ? g : []).map(m => ({t: ids[m?.t], p: String(m?.p), ...(m?.f ? {f: 1} : {})})).filter(m => m.t && trees[m.t]['people/' + m.p]));
     return {raw, trees, pairs: pairs(groups), log: (Array.isArray(j.log) ? j.log : []).filter(x => typeof x === 'string').slice(-40)};
   }
   const here = (c, store) => Object.keys(c.trees).filter(t => store.has(t));
@@ -49,7 +49,7 @@ const DRIVE = ((SYNC, LINKS) => {
   }
   // Dort gelöste Verknüpfungen zuerst lösen, sonst wirken danach übernommene Änderungen noch über sie weiter
   function freeLinks(c, file, store, base) {
-    const has = new Set(file.pairs.map(k => k.replace(/^\++/, '+'))), a = mine(c, store), gone = base.filter(k => a.includes(k) && !has.has(k.replace(/^\++/, '+')) && k.split('|').every(x => file.trees[un(x).t]));
+    const has = new Set(file.pairs), a = mine(c, store), gone = base.filter(k => a.includes(k) && !has.has(k) && k.split('|').every(x => file.trees[un(x).t]));
     if (gone.length) store.setGroups(join(pairs(store.groups()).filter(k => !gone.includes(k))));
   }
   function takeLinks(c, file, store, base) {

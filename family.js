@@ -1,5 +1,5 @@
 // Verknüpfungen samt Familie: Partner und Kinder verknüpfter Personen in beiden Stammbäumen gleich halten. Reine Funktionen, ohne DOM.
-// Ein Eintrag {t, p, f} in einer Verknüpfung nimmt teil, wenn f gesetzt ist: 2 = Partner und alle Nachkommen samt deren Partnern. 1 = nur Partner und Kinder (aus einer früheren Fassung, wird nicht mehr neu vergeben).
+// Ein Eintrag {t, p, f} in einer Verknüpfung nimmt teil, wenn f gesetzt ist. Zur Familie zählen Partner und alle Nachkommen samt deren Partnern.
 const FAMILY = ((LINKS, MERGE) => {
   const key = i => 'people/' + i, ukey = (a, b) => 'unions/' + [a, b].sort().join('~'), KEEP = /^(?!p\d{6}$)[a-z0-9]{10,20}$/; // eindeutige IDs dürfen im anderen Stammbaum gleich bleiben
   const twin = (G, D, t, i, to) => LINKS.others(G, {t, p: i}).find(m => m.t === to && D[key(m.p)])?.p;
@@ -12,10 +12,10 @@ const FAMILY = ((LINKS, MERGE) => {
   }
   function copy(d, parents) { const n = {...d, parents}; if (!parents.length) delete n.adopted; return n; }
 
-  // Verknüpft a in Stammbaum ta mit b in tb (b leer: dort neu anlegen) und gleicht je nach level die Familie ab.
+  // Verknüpft a in Stammbaum ta mit b in tb (b leer: dort neu anlegen) und gleicht mit family auch die Familie ab.
   // pick: 'person|feld' oder 'union|a|m' = 'b' nimmt die Angabe aus B; 'same|a|b' = true/false entscheidet Zuordnungen
   // -> {A, B, groups, conflicts, matches: [{a, b, sure, on}], toA, toB, refused, crowded}
-  function link({A, B, ta, tb, a, b, level, groups, pick = {}, uid}) {
+  function link({A, B, ta, tb, a, b, family, groups, pick = {}, uid}) {
     const out = {A: {...A}, B: {...B}, groups, conflicts: [], matches: [], toA: [], toB: [], refused: [], crowded: []};
     const pair = i => twin(out.groups, out.B, ta, i, tb), back = i => twin(out.groups, out.A, tb, i, ta);
     const blend = (x, y) => { const r = MERGE.blend(out.A[key(x)], out.B[key(y)], f => pick[x + '|' + f]); out.conflicts.push(...r.conflicts.map(c => ({...c, key: x + '|' + c.field, id: x})));
@@ -29,7 +29,7 @@ const FAMILY = ((LINKS, MERGE) => {
     const done = new Set(), q = [[a, b]];
     while (q.length) {
       const [x, y] = q.shift(); if (done.has(x)) continue; done.add(x);
-      out.groups = LINKS.flag(LINKS.flag(out.groups, {t: ta, p: x}, level), {t: tb, p: y}, level); if (!level) break;
+      out.groups = LINKS.flag(LINKS.flag(out.groups, {t: ta, p: x}, family), {t: tb, p: y}, family); if (!family) break;
       const TA = MERGE.open(out.A), TB = MERGE.open(out.B);
       for (const rel of ['mates', 'kids']) {
         const fa = TA[rel](x).filter(i => !pair(i)), fb = TB[rel](y).filter(i => !back(i)), some = (T, D, i) => Object.fromEntries([...[i, ...relatives(T, i)].map(i => [key(i), D[key(i)]]), ...Object.entries(D).filter(([k]) => k.startsWith('unions/'))]);
@@ -45,7 +45,7 @@ const FAMILY = ((LINKS, MERGE) => {
       for (const m of new Set([...NA.mates(x), ...NB.mates(y).map(back).filter(Boolean)])) { const m2 = pair(m); if (!m2) continue; const ua = ukey(x, m), ub = ukey(y, m2), ra = out.A[ua]?.type, rb = out.B[ub]?.type; let type = ra || rb;
         if (ra && rb && ra !== rb) { const k = `union|${x}|${m}`; out.conflicts.push({key: k, id: x, mate: m, field: 'type', a: ra, other: rb}); if (pick[k] === 'b') type = rb; }
         if (type) { if (ra !== type) out.A[ua] = {a: x, b: m, type}; if (rb !== type) out.B[ub] = {a: y, b: m2, type}; } }
-      if (level > 1) for (const k of ks) { const k2 = pair(k); if (k2) q.push([k, k2]); }
+      for (const k of ks) { const k2 = pair(k); if (k2) q.push([k, k2]); }
     }
     return out;
   }
@@ -74,7 +74,7 @@ const FAMILY = ((LINKS, MERGE) => {
           // Gelöscht wird dort nur, wer keine weiteren Verbindungen hat, die es hier nicht gab
           for (const i of before) { const j = !w.has.has(i) && link(i); if (!j || !D[key(j)]) continue; const S = MERGE.open(D), known = new Set(near(o, i).map(link)); if (!near(S, j).every(z => known.has(z))) continue;
             delete D[key(j)]; for (const z of S.kids(j)) D[key(z)] = copy(D[key(z)], S.parents(z).filter(p => p !== j)); for (const u of S.unions) if (u.a === j || u.b === j) delete D[ukey(u.a, u.b)]; gone.push({t: to, id: j}); }
-          if (me?.f > 1 && target.f > 1) for (const k of w.kids(x)) { const k2 = img(k); if (!k2) continue; const has = (tt, p) => G.flat().find(m => m.t === tt && m.p === p)?.f > 1; if (has(T, k) && has(to, k2)) continue; G = LINKS.flag(LINKS.flag(G, {t: T, p: k}, 2), {t: to, p: k2}, 2); if (!roots.some(z => z[0] === k && z[1] === NONE)) roots.push([k, NONE, {}]); }
+          if (me?.f) for (const k of w.kids(x)) { const k2 = img(k); if (!k2) continue; const has = (tt, p) => G.flat().find(m => m.t === tt && m.p === p)?.f; if (has(T, k) && has(to, k2)) continue; G = LINKS.flag(LINKS.flag(G, {t: T, p: k}, true), {t: to, p: k2}, true); if (!roots.some(z => z[0] === k && z[1] === NONE)) roots.push([k, NONE, {}]); }
           if (JSON.stringify(D) !== JSON.stringify(base)) { if (!touched.has(to)) touched.set(to, base); out[to] = D; }
         }
       }

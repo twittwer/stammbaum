@@ -349,8 +349,8 @@ function doCut() {
   const {id} = cut, title = $('c-title').value.trim(), m = moving(), {part, rest} = MERGE.split(docs(), id, m); if (title) part['meta/tree'] = {title};
   const t = uid(); if (!putTree(t, part)) return; // erst sichern, dann hier entfernen
   let g = groups(); for (const p of [id, ...m]) if (p === id || LINKS.others(g, {t: tree, p}).length) g = LINKS.connect(g, {t: tree, p}, {t, p}) || g; // die Person selbst und schon Verknüpfte
-  const mine = LINKS.others(g, {t, p: id}).find(x => x.t === tree), had = groups().flat().find(x => x.t === tree && x.p === id)?.f || 0; // Familie abgleichen: gilt dort weiter, wohin Partner oder Kinder gehen
-  if (mine && had && [...mates(id), ...kids(id)].some(i => m.has(i))) g = LINKS.flag(LINKS.flag(g, mine, 0), {t, p: id}, had);
+  const mine = LINKS.others(g, {t, p: id}).find(x => x.t === tree), had = groups().flat().find(x => x.t === tree && x.p === id)?.f; // Familie abgleichen: gilt dort weiter, wohin Partner oder Kinder gehen
+  if (mine && had && [...mates(id), ...kids(id)].some(i => m.has(i))) g = LINKS.flag(LINKS.flag(g, mine, false), {t, p: id}, true);
   write('stammbaum:links', g);
   const c = {}; for (const k in docs()) if (!same(docs()[k], rest[k])) c[k] = rest[k] ?? null;
   cut = null; sel = id; still = true; try { commit(c); } finally { still = false; } panel(); fit(); toast(`„${treeName(part)}“ mit ${many(count(part))} angelegt. Das Kettensymbol bei ${short(id)} führt dorthin.`);
@@ -452,7 +452,7 @@ const groups = () => LINKS.valid(read('stammbaum:links'));
 const linkable = () => !db && !demo && !!tree;
 function linkMap() { // Person -> [{t, p, name}], nur was es noch gibt
   const out = {}; if (!linkable()) return out; const l = trees(), cache = {};
-  for (const g of groups()) for (const m of g) if (m.t === tree && P(m.p)) { const o = g.filter(x => x !== m && x.t !== tree).map(x => ({...x, fam: Math.min(m.f || 0, x.f || 0), name: l.find(t => t.id === x.t)?.name})).filter(x => x.name && (cache[x.t] ||= treeDocs(x.t))['people/' + x.p]); if (o.length) out[m.p] = o; }
+  for (const g of groups()) for (const m of g) if (m.t === tree && P(m.p)) { const o = g.filter(x => x !== m && x.t !== tree).map(x => ({...x, fam: m.f && x.f ? 1 : 0, name: l.find(t => t.id === x.t)?.name})).filter(x => x.name && (cache[x.t] ||= treeDocs(x.t))['people/' + x.p]); if (o.length) out[m.p] = o; }
   return out;
 }
 let linked = {}; // Stand des letzten Zeichnens
@@ -468,8 +468,8 @@ function spreadFamily(t, old, now) {
   const g = groups(); if (!g.some(x => x.some(m => m.f && m.t === t))) return []; const l = trees(), r = FAMILY.spread({t, old, now, groups: g, uid, docs: x => l.some(y => y.id === x) ? store.docs(x) : null});
   if (r.groups !== g) write('stammbaum:links', r.groups); for (const x in r.docs) setDocs(x, r.docs[x]); return [...new Set(r.gone.map(m => l.find(y => y.id === m.t)?.name))].filter(Boolean);
 }
-let lk = null; // Dialog zum Verknüpfen: {id, l, t, B, p: Person dort oder '+' für neu, level, was: schon verknüpft, pick}
-const SCOPE = ['Nur diese Person', 'Mit Partnern und Kindern, ohne Enkel', 'Mit Partnern und Kindern']; // die mittlere gibt es nur noch bei älteren Verknüpfungen
+let lk = null; // Dialog zum Verknüpfen: {id, l, t, B, p: Person dort oder '+' für neu, family, was: schon verknüpft, pick}
+const SCOPE = ['Nur diese Person', 'Mit Partnern und Kindern'];
 function startLink(at) {
   const id = sel, l = trees().filter(t => t.id !== tree && t.n > 0); asked = null;
   if (!l.length) { dlg.innerHTML = `<h2>${esc(name(id))} verknüpfen</h2><p>Dafür brauchst du einen zweiten Stammbaum mit mindestens einer Person. Lege ihn im Menü am Titel an oder öffne dort eine Datei.</p><div class="foot"><button class="main" data-mx>Verstanden</button></div>`; return dlg.showModal(); }
@@ -477,17 +477,17 @@ function startLink(at) {
   const best = at || open.map(t => [t.id, linkHits(treeDocs(t.id))[0]]).filter(x => x[1]).sort((x, y) => y[1].score - x[1].score)[0]?.[0] || (open[0] || l[0]).id; linkWith(best); dlg.classList.add('big'); dlg.showModal();
 }
 const linkHits = B => MERGE.suggest({...docs()}, B).filter(o => o.a === lk.id);
-function linkWith(t) { const B = treeDocs(t), was = (linked[lk.id] || []).find(m => m.t === t), hits = linkHits(B); Object.assign(lk, {t, B, hits, was, p: was ? was.p : hits[0]?.sure ? hits[0].b : '', level: was && !was.fam ? 0 : 2, pick: {}}); linkView(); }
-const linkPlan = () => FAMILY.link({A: docs(), B: lk.B, ta: tree, tb: lk.t, a: lk.id, b: lk.p === '+' ? '' : lk.p, level: lk.level, groups: groups(), pick: lk.pick, uid});
+function linkWith(t) { const B = treeDocs(t), was = (linked[lk.id] || []).find(m => m.t === t), hits = linkHits(B); Object.assign(lk, {t, B, hits, was, p: was ? was.p : hits[0]?.sure ? hits[0].b : '', family: was ? was.fam : 1, pick: {}}); linkView(); }
+const linkPlan = () => FAMILY.link({A: docs(), B: lk.B, ta: tree, tb: lk.t, a: lk.id, b: lk.p === '+' ? '' : lk.p, family: lk.family, groups: groups(), pick: lk.pick, uid});
 function linkView() {
-  const {id, B, p, hits, was, level} = lk, all = Object.keys(B).filter(k => k.startsWith('people/')).map(k => k.slice(7)), good = new Set(hits.map(o => o.b)), a = treeName(docs()), b = treeName(B), top = dlg.querySelector('.scroll')?.scrollTop || 0;
+  const {id, B, p, hits, was, family} = lk, all = Object.keys(B).filter(k => k.startsWith('people/')).map(k => k.slice(7)), good = new Set(hits.map(o => o.b)), a = treeName(docs()), b = treeName(B), top = dlg.querySelector('.scroll')?.scrollTop || 0;
   const opt = i => `<option value="${esc(i)}" ${i === p ? 'selected' : ''}>${esc([nameIn(B, i), factsIn(B, i)].filter(Boolean).join(', '))}</option>`, rest = all.filter(i => !good.has(i)).sort((x, y) => nameIn(B, x).localeCompare(nameIn(B, y), 'de'));
-  const r = p ? linkPlan() : null, off = was?.fam && !level ? FAMILY.linkedKin(docs(), groups(), tree, id, lk.t) : [], names = (D, l) => l.length > 12 ? listed(l.slice(0, 10).map(i => nameIn(D, i)).concat(`${l.length - 10} weitere`)) : listed(l.map(i => nameIn(D, i))), D = r?.A || docs();
+  const r = p ? linkPlan() : null, off = was?.fam && !family ? FAMILY.linkedKin(docs(), groups(), tree, id, lk.t) : [], names = (D, l) => l.length > 12 ? listed(l.slice(0, 10).map(i => nameIn(D, i)).concat(`${l.length - 10} weitere`)) : listed(l.map(i => nameIn(D, i))), D = r?.A || docs();
   const fresh = r && r.toB.filter(i => p !== '+' || i !== LINKS.others(r.groups, {t: tree, p: id}).find(m => m.t === lk.t)?.p);
   dlg.innerHTML = `<h2>${esc(name(id))} verknüpfen</h2><div class="scroll"><p>Wähle dieselbe Person in einem anderen Stammbaum. Danach gelten Name, Geschlecht, Daten, Beruf und Notizen in beiden.</p>
 <label class="gap">Stammbaum<select id="k-tree">${lk.l.map(t => `<option value="${esc(t.id)}" ${t.id === lk.t ? 'selected' : ''}>${esc(t.name)} (${many(+t.n || 0)})</option>`).join('')}</select></label>
 <label class="gap">Person<select id="k-p" ${was ? 'disabled' : ''}><option value="">Auswählen</option><option value="+" ${p === '+' ? 'selected' : ''}>Dort neu anlegen</option>${hits.length ? `<optgroup label="Vorschläge">${hits.map(o => opt(o.b)).join('')}</optgroup><optgroup label="Alle anderen">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join('')}</select></label>
-<fieldset><legend>Was soll gleich bleiben?</legend>${[0, 2].map(n => `<label class="tick"><input type="radio" name="k-level" value="${n}" ${n === level ? 'checked' : ''}><span>${SCOPE[n]}${n ? '<small>Auch Enkel und alle weiteren Nachkommen mit ihren Partnern. Wer im anderen Stammbaum fehlt, wird dort angelegt. Auch spätere Änderungen kommen dort an.</small>' : ''}</span></label>`).join('')}</fieldset>
+<fieldset><legend>Was soll gleich bleiben?</legend>${[0, 1].map(n => `<label class="tick"><input type="radio" name="k-family" value="${n}" ${n === family ? 'checked' : ''}><span>${SCOPE[n]}${n ? '<small>Auch Enkel und alle weiteren Nachkommen mit ihren Partnern. Wer im anderen Stammbaum fehlt, wird dort angelegt. Auch spätere Änderungen kommen dort an.</small>' : ''}</span></label>`).join('')}</fieldset>
 ${off.length ? `<p class="gap"><b>Verknüpfung wird gelöst bei:</b> ${esc(names(docs(), off))}. Alle bleiben in beiden Stammbäumen.</p>` : ''}
 ${r?.matches.length ? `<h3>Wer ist dieselbe Person?</h3>${r.matches.map(m => `<label class="tick part"><input type="checkbox" data-same="${esc(`same|${m.a}|${m.b}`)}" ${m.on ? 'checked' : ''}><span>${esc(nameIn(docs(), m.a))}<small>Hier: ${esc(factsIn(docs(), m.a) || 'keine weiteren Angaben')}</small><small>Dort: ${esc([nameIn(B, m.b), factsIn(B, m.b)].filter(Boolean).join(', '))}</small></span></label>`).join('')}` : ''}
 ${fresh?.length ? `<p class="gap"><b>Neu in „${esc(b)}“:</b> ${esc(names(r.B, fresh))}</p>` : ''}${r?.toA.length ? `<p class="gap"><b>Neu in „${esc(a)}“:</b> ${esc(names(r.A, r.toA))}</p>` : ''}
@@ -498,7 +498,7 @@ ${r?.conflicts.length ? `<h3>Welche Angabe stimmt?</h3>${r.conflicts.map((x, n) 
 }
 function doLink() {
   const {id, t, was} = lk, r = linkPlan(), A0 = {...docs()}, B0 = lk.B; if (!LINKS.others(r.groups, {t: tree, p: id}).some(m => m.t === t)) { dlg.close(); return toast('Das geht nicht: In einem der Stammbäume ist schon eine andere Person damit verknüpft.'); }
-  if (was?.fam && !lk.level) r.groups = FAMILY.release(r.groups, tree, FAMILY.linkedKin(docs(), r.groups, tree, id, t), t);
+  if (was?.fam && !lk.family) r.groups = FAMILY.release(r.groups, tree, FAMILY.linkedKin(docs(), r.groups, tree, id, t), t);
   if (!write('stammbaum:links', r.groups)) return; dlg.close();
   try {
     for (const [x, old, now] of [[t, B0, r.B], [tree, A0, r.A]]) { if (same(old, now)) continue; setDocs(x, now); }
@@ -509,7 +509,7 @@ function doLink() {
 }
 dlg.addEventListener('close', () => { lk = null; });
 dlg.addEventListener('change', e => { if (!lk) return; const t = e.target; const back = q => [...dlg.querySelectorAll('input')].find(q)?.focus({preventScroll: true});
-  if (t.id === 'k-tree') { linkWith(t.value); $('k-tree').focus(); } else if (t.id === 'k-p') { lk.p = t.value; lk.pick = {}; linkView(); $('k-p').focus(); } else if (t.name === 'k-level') { lk.level = +t.value; linkView(); back(e => e.name === 'k-level' && e.checked); }
+  if (t.id === 'k-tree') { linkWith(t.value); $('k-tree').focus(); } else if (t.id === 'k-p') { lk.p = t.value; lk.pick = {}; linkView(); $('k-p').focus(); } else if (t.name === 'k-family') { lk.family = +t.value; linkView(); back(e => e.name === 'k-family' && e.checked); }
   else if (t.dataset.same) { lk.pick[t.dataset.same] = t.checked; linkView(); back(e => e.dataset.same === t.dataset.same); } else if (t.dataset.pick) lk.pick[t.dataset.pick] = t.value; });
 dlg.addEventListener('click', e => { if (lk?.p && e.target.closest('[data-kok]')) doLink(); });
 const CHAIN = '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>';
