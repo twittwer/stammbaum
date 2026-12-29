@@ -1,4 +1,4 @@
-// Stammbäume in einer gemeinsamen Datei in Google Drive. Oben der Abgleich (reine Logik, Zugriffe werden übergeben),
+// Stammbäume in einer gemeinsamen Datei in Google Drive oder Nextcloud (nextcloud.js). Oben der Abgleich (reine Logik, Zugriffe werden übergeben),
 // unten Anmeldung, Dateiauswahl und die Schnittstelle von Drive.
 //
 // Verbindung c: {id: Datei, name, link, edit, rev: zuletzt gesehene Fassung, trees: {Stammbaum: Abdruck beim letzten Abgleich, null = noch nicht in der Datei},
@@ -20,15 +20,15 @@ const DRIVE = ((SYNC, LINKS) => {
     if (j?.format !== 'stammbaum-sammlung' || !Array.isArray(j.trees) || !j.trees.length) throw fail('bad');
     const raw = {}, trees = {}; for (const t of j.trees) { if (!ID.test(t?.id) || !t.people || typeof t.people !== 'object' || !Object.keys(t.people).every(k => ID.test(k))) throw fail('bad'); raw[t.id] = t; trees[t.id] = store.read(t); }
     const ids = j.trees.map(t => t.id), groups = (Array.isArray(j.links) ? j.links : []).map(g => (Array.isArray(g) ? g : []).map(m => ({t: ids[m?.t], p: String(m?.p)})).filter(m => m.t && trees[m.t]['people/' + m.p]));
-    return {raw, trees, pairs: pairs(groups)};
+    return {raw, trees, pairs: pairs(groups), log: (Array.isArray(j.log) ? j.log : []).filter(x => typeof x === 'string').slice(-40)};
   }
   const here = (c, store) => Object.keys(c.trees).filter(t => store.has(t));
   const mine = (c, store) => { const l = here(c, store), D = {}; return pairs(store.groups(), m => l.includes(m.t) && (D[m.t] ||= store.docs(m.t))['people/' + m.p]); };
   const dirty = (c, store) => c.out.length > 0 || here(c, store).some(t => !eq(SYNC.sign(store.docs(t)), c.trees[t])) || !eq(mine(c, store), c.links);
-  function write(c, store, file) { // file: letzter Stand, nur für hier gelöschte Stammbäume nötig
+  function write(c, store, file, log) { // file: letzter Stand, nur für hier gelöschte Stammbäume nötig
     const ids = here(c, store), off = file ? c.off.filter(t => file.raw[t]) : [], all = [...ids, ...off], trees = [...ids.map(t => ({id: t, ...store.file(store.docs(t))})), ...off.map(t => file.raw[t])];
     const g = join([...mine(c, store), ...(file ? file.pairs.filter(k => k.split('|').some(x => off.includes(un(x).t))) : [])]);
-    return JSON.stringify({format: 'stammbaum-sammlung', trees, links: LINKS.pack(g, all)}, null, 1);
+    return JSON.stringify({format: 'stammbaum-sammlung', trees, links: LINKS.pack(g, all), ...(log ? {log} : {})}, null, 1);
   }
 
   // Stand der Datei übernehmen. -> Stammbäume, bei denen jemand entscheiden muss: [{id, B, sig, pick}]
@@ -52,26 +52,37 @@ const DRIVE = ((SYNC, LINKS) => {
     const a = mine(c, store), b = file.pairs.filter(ok), now = mergePairs(base.filter(ok), a, b); if (!eq(now, a)) store.setGroups(join([...pairs(store.groups()).filter(k => !a.includes(k)), ...now]));
   }
 
+  // Speicher ohne Verlauf (Nextcloud): Er lehnt überholte Fassungen ab, lässt beim Speichern im selben Augenblick aber selten doch beide durch.
+  // Deshalb steht jede Speicherung in 'log' der Datei. Fehlt eine eigene (c.own), hat sie jemand ungesehen überschrieben: Dann gilt wieder der Stand davor, und die eigenen Änderungen gehen erneut mit
+  function recover(c, file) {
+    const l = (c.own || []).filter(o => o.at > Date.now() - 6e5), o = l.find(o => !file.log.includes(o.id)); c.own = o ? [] : l; c.log = file.log; if (!o) return;
+    c.trees = Object.fromEntries(Object.keys(c.trees).map(t => [t, o.trees[t] ?? null])); c.links = o.links; c.out = [...new Set([...c.out, ...o.out])];
+  }
+
   // Ein Abgleich: lesen, zusammenführen, schreiben. -> {state: 'ok'|'ask'|'readonly', ask}
   async function cycle(c, api, store) {
     for (const t of Object.keys(c.trees)) if (!store.has(t)) { delete c.trees[t]; c.off.push(t); store.keep(c); }
+    let seen = 0; const rest = ms => ms > 0 && new Promise(f => setTimeout(f, ms));
     for (let n = 0; n < 5; n++) {
       const m = await api.meta(c.id); if (m.trashed) throw fail('gone'); let file = null; Object.assign(c, {name: m.name, link: m.webViewLink || '', edit: m.capabilities?.canEdit !== false});
-      if (m.headRevisionId !== c.rev) { file = parse(await api.load(c.id), store); store.calm?.();
+      if (m.headRevisionId !== c.rev) { file = parse(await api.load(c.id), store); store.calm?.(); if (!api.revs) { seen = Date.now(); recover(c, file); }
         const ask = take(c, file, store, c.trees); if (ask.length) { store.keep(c); return {state: 'ask', ask}; }
         takeLinks(c, file, store, c.links); c.links = file.pairs.filter(k => k.split('|').every(x => un(x).t in c.trees)); c.rev = m.headRevisionId; store.keep(c); }
       if (!dirty(c, store)) { store.keep(c); return {state: 'ok'}; } if (!c.edit) { store.keep(c); return {state: 'readonly'}; }
       if (!file && c.off.length) file = parse(await api.load(c.id), store);
-      const was = {rev: c.rev, trees: c.trees, links: c.links}, txt = write(c, store, file), trees = Object.fromEntries(here(c, store).map(t => [t, SYNC.sign(store.docs(t))])), links = mine(c, store), out = c.out;
-      const r = await api.save(c.id, txt); Object.assign(c, {rev: r.headRevisionId, trees, links, out: c.out.filter(t => !out.includes(t))}); store.keep(c);
+      if (api.pause && seen) await rest(seen + api.pause - Date.now());
+      const was = {rev: c.rev, trees: c.trees, links: c.links}, sid = api.revs ? null : store.uid(), log = sid && [...(c.log || []), sid].slice(-40), txt = write(c, store, file, log), trees = Object.fromEntries(here(c, store).map(t => [t, SYNC.sign(store.docs(t))])), links = mine(c, store), out = c.out;
+      let r; try { r = await api.save(c.id, txt, c.rev); } catch (e) { if (e.kind === 'stale') continue; throw e; } // jemand war schneller: neu lesen
+      Object.assign(c, {rev: r.headRevisionId, trees, links, out: c.out.filter(t => !out.includes(t))}); store.keep(c);
       // Hat jemand genau dazwischen gespeichert? Drive kennt kein „nur wenn unverändert“, behält aber jede Fassung. Übersehene Fassungen
       // nachholen und im nächsten Durchlauf erneut speichern. Bei derselben Angabe gilt dann die zuletzt gespeicherte.
+      if (!api.revs) { c.own = [...(c.own || []), {id: sid, at: Date.now(), trees: was.trees, links: was.links, out}].slice(-3); c.log = log; c.rev = null; store.keep(c); await rest(api.pause); continue; } // rev null: noch einmal lesen und prüfen
       const revs = await api.revs(c.id), i = revs.indexOf(was.rev), j = revs.indexOf(r.headRevisionId);
       for (const x of i >= 0 && j > i ? revs.slice(i + 1, j) : []) { const f = parse(await api.loadRev(c.id, x), store); store.calm?.();
         for (const t in f.trees) if (!(t in c.trees) && !c.off.includes(t) && !(t in was.trees) && !out.includes(t) && !store.has(t)) { store.put(t, f.trees[t]); c.trees[t] = null; } // dort neu dazugekommen
         take(c, f, store, was.trees, true); takeLinks(c, f, store, was.links); store.keep(c); }
     }
-    return {state: 'ok'};
+    return {state: dirty(c, store) ? 'offline' : 'ok'};
   }
   const connection = (id, trees = [], extra) => ({id, name: '', link: '', edit: true, rev: null, trees: Object.fromEntries(trees.map(t => [t, null])), links: [], off: [], out: [], ...extra});
 

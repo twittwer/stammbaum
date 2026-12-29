@@ -9,7 +9,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
 - Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen
 - Eine geteilte und bearbeitete Datei wieder in den eigenen Stammbaum übernehmen, auch wenn beide Seiten weitergearbeitet haben
-- Gemeinsam bearbeiten über eine Datei in Google Drive, auch mehrere verknüpfte Stammbäume (optional, Einrichtung: [GOOGLE.md](GOOGLE.md))
+- Gemeinsam bearbeiten über eine Datei in Google Drive oder Nextcloud, auch mehrere verknüpfte Stammbäume (optional, Einrichtung: [GOOGLE.md](GOOGLE.md), [NEXTCLOUD.md](NEXTCLOUD.md))
 - Darstellung von oben nach unten oder von links nach rechts
 - Teilen per Link: der ganze Stammbaum steckt in der Adresse
 - Export als PNG, SVG, JSON-Sicherung und GEDCOM, mehrere Stammbäume samt Verknüpfungen in einer JSON-Datei
@@ -33,6 +33,10 @@ Alle Eingaben liegen im lokalen Speicher des Browsers und zusätzlich komprimier
 
 Mehrere Stammbäume samt Verknüpfungen liegen in einer JSON-Datei in Drive. Wer mitarbeiten darf, regelt die Freigabe dort. Jeder Browser behält eine vollständige Kopie und gleicht sie nach Änderungen und etwa alle 20 Sekunden ab, solange die Seite offen und angemeldet ist. Haben zwei Personen dieselbe Angabe unterschiedlich geändert, fragt die Seite nach. Skripte von Google werden erst geladen, wenn jemand „Google Drive“ öffnet oder verbunden ist. Die Anmeldung gilt etwa eine Stunde und nur im jeweiligen Tab.
 
+### Über Nextcloud
+
+Dieselbe Datei kann in einer Nextcloud liegen, geteilt über einen öffentlichen Freigabelink, am besten mit Passwort. Wer mitmacht, braucht dort kein Konto. Der Link für andere enthält die Adresse der Freigabe, nicht das Passwort; es bleibt im Browser der jeweiligen Person. Gespeichert wird nur, wenn inzwischen niemand anderes gespeichert hat, sonst wird zuerst zusammengeführt. Die Nextcloud muss Zugriffe dieser Seite einmal erlauben: [NEXTCLOUD.md](NEXTCLOUD.md).
+
 ## Entwicklung
 
 Keine Abhängigkeiten, zum Entwickeln kein Build-Schritt: `index.html` im Browser öffnen.
@@ -45,7 +49,8 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `merge.js`: Zusammenführen und Abtrennen (reine Funktionen)
 - `links.js`: Verknüpfte Personen (reine Funktionen)
 - `sync.js`: Bearbeitete Datei übernehmen (Drei-Wege-Abgleich mit dem zuletzt gemeinsamen Stand, reine Funktionen)
-- `drive.js`: Abgleich mit einer Datei in Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
+- `nextcloud.js`: Zugriff auf Freigabelinks einer Nextcloud (WebDAV)
+- `drive.js`: Abgleich mit einer gemeinsamen Datei und Anbindung von Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
 - `age.js`: Alter aus Geburts- und Sterbedatum
 - `link.js`: Stammbaum in der Adresse kodieren und lesen
 - `datenschutz.html`: Datenschutzerklärung (auch für das Anmeldefenster von Google)
