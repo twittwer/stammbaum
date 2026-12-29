@@ -691,11 +691,15 @@ function queueUrl() { if (!urlOn) return; clearTimeout(urlTimer); urlTimer = set
 async function writeUrl() {
   clearTimeout(urlTimer); const n = ++urlRun, id = tree, h = demo || !people().length ? '' : '#' + await LINK.encode(docs(), {mode, root, side});
   // history.state merkt sich den Eintrag: Neu laden öffnet ihn wieder, statt einen neuen anzulegen
+  try { sessionStorage.setItem('stammbaum:tab', id); } catch {}
   if (n === urlRun && (location.hash !== h || history.state?.tree !== id)) history.replaceState({tree: id}, '', location.pathname + location.search + h);
   return location.href;
 }
+// Ändert sich die Adresse, während die Seite schon neu lädt, geht history.state verloren: Dann gilt der zuletzt in diesem Tab geöffnete Stammbaum
+let reloaded = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
 async function openUrl() {
-  const h = location.hash.slice(1), known = trees().find(t => t.id === history.state?.tree); urlOn = false; clearTimeout(urlTimer); urlRun++;
+  let last = history.state?.tree; if (!last && reloaded) try { last = sessionStorage.getItem('stammbaum:tab'); } catch {} reloaded = false;
+  const h = location.hash.slice(1), known = trees().find(t => t.id === last); urlOn = false; clearTimeout(urlTimer); urlRun++;
   if (known) { if (known.id !== tree) openTree(known.id); }
   else if (h.startsWith(FILE_PRE) && /^[\w-]{10,200}$/.test(h.slice(FILE_PRE.length))) { const id = h.slice(FILE_PRE.length), c = cons().find(c => c.id === id), t = c && Object.keys(c.trees).find(t => trees().some(x => x.id === t)); if (!googleOn()) toast('Google Drive ist auf dieser Seite nicht eingerichtet.'); else if (t) openTree(t); else cloudMenu(id); }
   else if (h.startsWith(NC_PRE)) { let s = null; try { s = NEXTCLOUD.parse(decodeURIComponent(h.slice(NC_PRE.length))); } catch {} const c = s && cons().find(c => c.id === s.id), t = c && Object.keys(c.trees).find(t => trees().some(x => x.id === t)); if (!s || !cloudOn()) toast('Der Link ist unvollständig oder beschädigt.'); else if (t) openTree(t); else ncMenu(s.id); }
