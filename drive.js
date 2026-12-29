@@ -7,10 +7,10 @@
 const DRIVE = ((SYNC, LINKS) => {
   const ID = SYNC.KEEP, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), fail = kind => Object.assign(new Error(kind), {kind});
 
-  // ---- Verknüpfungen als Paare 'baum/person|baum/person' ----
-  const at = m => m.t + '/' + m.p, un = s => { const [t, p] = s.split('/'); return {t, p}; };
-  function pairs(groups, ok = () => true) { const out = new Set(); for (const g of groups) { const l = g.filter(ok).map(at).sort(); l.forEach((x, n) => l.slice(n + 1).forEach(y => out.add(x + '|' + y))); } return [...out].sort(); }
-  const join = list => list.reduce((g, k) => LINKS.connect(g, ...k.split('|').map(un)) || g, []);
+  // ---- Verknüpfungen als Paare 'baum/person|baum/person', dazu '+baum/person' (Partner und Kinder mit abgleichen) und '++…' (alle Nachkommen) ----
+  const at = m => m.t + '/' + m.p, un = s => { const [t, p] = s.replace(/^\++/, '').split('/'); return {t, p}; };
+  function pairs(groups, ok = () => true) { const out = new Set(); for (const g of groups) { const l = g.filter(ok).map(at).sort(); l.forEach((x, n) => l.slice(n + 1).forEach(y => out.add(x + '|' + y))); if (l.length > 1) for (const m of g.filter(ok)) if (m.f) out.add('+'.repeat(m.f) + at(m)); } return [...out].sort(); }
+  const join = list => list.filter(k => k[0] === '+').sort().reverse().reduce((g, k) => LINKS.flag(g, un(k), k[1] === '+' ? 2 : 1), list.filter(k => k[0] !== '+').reduce((g, k) => LINKS.connect(g, ...k.split('|').map(un)) || g, []));
   // Was eine Seite seit dem letzten Abgleich gelöst hat, bleibt gelöst; Neues von beiden kommt dazu
   const mergePairs = (base, a, b) => [...new Set([...a, ...b])].filter(k => !base.includes(k) || (a.includes(k) && b.includes(k))).sort();
 
@@ -19,7 +19,7 @@ const DRIVE = ((SYNC, LINKS) => {
     let j; try { j = JSON.parse(txt); } catch { throw fail('bad'); }
     if (j?.format !== 'stammbaum-sammlung' || !Array.isArray(j.trees) || !j.trees.length) throw fail('bad');
     const raw = {}, trees = {}; for (const t of j.trees) { if (!ID.test(t?.id) || !t.people || typeof t.people !== 'object' || !Object.keys(t.people).every(k => ID.test(k))) throw fail('bad'); raw[t.id] = t; trees[t.id] = store.read(t); }
-    const ids = j.trees.map(t => t.id), groups = (Array.isArray(j.links) ? j.links : []).map(g => (Array.isArray(g) ? g : []).map(m => ({t: ids[m?.t], p: String(m?.p)})).filter(m => m.t && trees[m.t]['people/' + m.p]));
+    const ids = j.trees.map(t => t.id), groups = (Array.isArray(j.links) ? j.links : []).map(g => (Array.isArray(g) ? g : []).map(m => ({t: ids[m?.t], p: String(m?.p), ...(m?.f === 1 || m?.f === 2 ? {f: m.f} : {})})).filter(m => m.t && trees[m.t]['people/' + m.p]));
     return {raw, trees, pairs: pairs(groups), log: (Array.isArray(j.log) ? j.log : []).filter(x => typeof x === 'string').slice(-40)};
   }
   const here = (c, store) => Object.keys(c.trees).filter(t => store.has(t));
@@ -47,6 +47,11 @@ const DRIVE = ((SYNC, LINKS) => {
     if (!quiet) for (const t of Object.keys(c.trees)) if (!file.trees[t] && c.trees[t]) delete c.trees[t]; // jemand hat ihn aus der Datei genommen: hier bleibt er
     return ask;
   }
+  // Dort gelöste Verknüpfungen zuerst lösen, sonst wirken danach übernommene Änderungen noch über sie weiter
+  function freeLinks(c, file, store, base) {
+    const has = new Set(file.pairs.map(k => k.replace(/^\++/, '+'))), a = mine(c, store), gone = base.filter(k => a.includes(k) && !has.has(k.replace(/^\++/, '+')) && k.split('|').every(x => file.trees[un(x).t]));
+    if (gone.length) store.setGroups(join(pairs(store.groups()).filter(k => !gone.includes(k))));
+  }
   function takeLinks(c, file, store, base) {
     const on = here(c, store), D = {}, ok = k => k.split('|').every(x => { const m = un(x); return on.includes(m.t) && (D[m.t] ||= store.docs(m.t))['people/' + m.p]; });
     const a = mine(c, store), b = file.pairs.filter(ok), now = mergePairs(base.filter(ok), a, b); if (!eq(now, a)) store.setGroups(join([...pairs(store.groups()).filter(k => !a.includes(k)), ...now]));
@@ -66,7 +71,7 @@ const DRIVE = ((SYNC, LINKS) => {
     for (let n = 0; n < 5; n++) {
       const m = await api.meta(c.id); if (m.trashed) throw fail('gone'); let file = null; Object.assign(c, {name: m.name, link: m.webViewLink || '', edit: m.capabilities?.canEdit !== false});
       if (m.headRevisionId !== c.rev) { file = parse(await api.load(c.id), store); store.calm?.(); if (!api.revs) { seen = Date.now(); recover(c, file); }
-        const ask = take(c, file, store, c.trees); if (ask.length) { store.keep(c); return {state: 'ask', ask}; }
+        freeLinks(c, file, store, c.links); const ask = take(c, file, store, c.trees); if (ask.length) { store.keep(c); return {state: 'ask', ask}; }
         takeLinks(c, file, store, c.links); c.links = file.pairs.filter(k => k.split('|').every(x => un(x).t in c.trees)); c.rev = m.headRevisionId; store.keep(c); }
       if (!dirty(c, store)) { store.keep(c); return {state: 'ok'}; } if (!c.edit) { store.keep(c); return {state: 'readonly'}; }
       if (!file && c.off.length) file = parse(await api.load(c.id), store);
@@ -80,7 +85,7 @@ const DRIVE = ((SYNC, LINKS) => {
       const revs = await api.revs(c.id), i = revs.indexOf(was.rev), j = revs.indexOf(r.headRevisionId);
       for (const x of i >= 0 && j > i ? revs.slice(i + 1, j) : []) { const f = parse(await api.loadRev(c.id, x), store); store.calm?.();
         for (const t in f.trees) if (!(t in c.trees) && !c.off.includes(t) && !(t in was.trees) && !out.includes(t) && !store.has(t)) { store.put(t, f.trees[t]); c.trees[t] = null; } // dort neu dazugekommen
-        take(c, f, store, was.trees, true); takeLinks(c, f, store, was.links); store.keep(c); }
+        freeLinks(c, f, store, was.links); take(c, f, store, was.trees, true); takeLinks(c, f, store, was.links); store.keep(c); }
     }
     return {state: dirty(c, store) ? 'offline' : 'ok'};
   }

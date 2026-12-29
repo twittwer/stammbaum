@@ -1,4 +1,4 @@
-// Verknüpfte Personen: Gruppen aus Einträgen {t: Stammbaum, p: Person}. Reine Funktionen, ohne DOM.
+// Verknüpfte Personen: Gruppen aus Einträgen {t: Stammbaum, p: Person, f: Familie mit abgleichen, siehe family.js}. Reine Funktionen, ohne DOM.
 const LINKS = (() => {
   const FIELDS = ['first', 'nick', 'last', 'maiden', 'sex', 'born', 'bornAt', 'died', 'diedAt', 'job', 'note']; // werden abgeglichen; Eltern, Adoption und Partner nicht
   const eq = (x, y) => x.t === y.t && x.p === y.p;
@@ -10,6 +10,7 @@ const LINKS = (() => {
     const all = [...a, ...b]; if (new Set(all.map(m => m.t)).size < all.length) return null;
     return [...groups.filter(g => g !== a && g !== b), all];
   }
+  function flag(groups, m, f) { return groups.map(g => g.some(x => eq(x, m) && (x.f || 0) !== f) ? g.map(x => { if (!eq(x, m)) return x; const n = {t: x.t, p: x.p}; if (f) n.f = f; return n; }) : g); }
   const without = (groups, gone) => groups.map(g => g.filter(m => !gone(m))).filter(g => g.length > 1);
   const cut = (groups, m) => without(groups, x => eq(x, m));
   const dropTree = (groups, t) => without(groups, x => x.t === t);
@@ -19,11 +20,11 @@ const LINKS = (() => {
   // Alle Stammbäume, die mit t direkt oder über andere verknüpft sind, samt t
   function near(groups, t) { const s = new Set([t]); for (let n = 0; n < s.size;) { n = s.size; for (const g of groups) if (g.some(m => s.has(m.t))) g.forEach(m => s.add(m.t)); } return s; }
   // Für die Datei: t wird zur Position in der Liste der gewählten Stammbäume
-  const pack = (groups, trees) => groups.map(g => g.filter(m => trees.includes(m.t)).map(m => ({t: trees.indexOf(m.t), p: m.p}))).filter(g => g.length > 1);
+  const pack = (groups, trees) => groups.map(g => g.filter(m => trees.includes(m.t)).map(m => ({t: trees.indexOf(m.t), p: m.p, ...(m.f ? {f: m.f} : {})}))).filter(g => g.length > 1);
   // Aus der Datei: maps[t] = {t: neuer Stammbaum, ids: {alte Person: neue}}. Unpassendes wird ausgelassen
   function unpack(list, maps) {
-    let out = []; for (const g of Array.isArray(list) ? list : []) { const l = (Array.isArray(g) ? g : []).filter(m => Number.isInteger(m?.t) && maps[m.t] && Object.hasOwn(maps[m.t].ids, String(m.p))).map(m => ({t: maps[m.t].t, p: maps[m.t].ids[m.p]}));
+    let out = []; for (const g of Array.isArray(list) ? list : []) { const l = (Array.isArray(g) ? g : []).filter(m => Number.isInteger(m?.t) && maps[m.t] && Object.hasOwn(maps[m.t].ids, String(m.p))).map(m => ({t: maps[m.t].t, p: maps[m.t].ids[m.p], ...(m.f === 1 || m.f === 2 ? {f: m.f} : {})}));
       for (const m of l.slice(1)) out = connect(out, l[0], m) || out; } return out; }
-  return {near, pack, unpack, valid, others, connect, cut, dropTree, changes, put};
+  return {flag, near, pack, unpack, valid, others, connect, cut, dropTree, changes, put};
 })();
 if (typeof module !== 'undefined') module.exports = LINKS;

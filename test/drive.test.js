@@ -40,3 +40,19 @@ test('Nur Leserechte, beschädigte Datei, Papierkorb', async () => {
   f.revs.push({id: 'k', txt: '{'}); await assert.rejects(run(a), {kind: 'bad'}); f.revs.push({id: 'l', txt: '{"format":"stammbaum-sammlung","trees":[{"id":"\\"><img","people":{}}]}'}); await assert.rejects(run(a), {kind: 'bad'}); f.api.meta = async () => ({trashed: true}); await assert.rejects(run(a), {kind: 'gone'}); });
 test('Hinzugefügter Stammbaum bleibt, auch wenn jemand anderes zuerst speichert', async () => {
   const {a, b, run} = await two(); a.trees[T2] = tree(); a.c.trees[T2] = null; P(b, T1, 'a').job = 'X'; await run(b); await run(a); await run(b); assert.ok(b.trees[T2]); assert.ok(T2 in a.c.trees); });
+
+// Wie in der App: übernommene Stände wirken über Verknüpfungen mit Familie weiter
+const FAM = require('../family.js'), K = require('../links.js');
+function live(s) { s.edit = (t, f) => { const old = clone(s.trees[t]), now = clone(old); f(now); s.trees[t] = now; s.go(t, old, now); }; s.go = (t, old, now) => { const r = FAM.spread({t, old, now, groups: s.g, docs: s.docs, uid}); s.g = r.groups; Object.assign(s.trees, r.docs); };
+  const put = s.put; s.put = (t, d) => { const was = clone(s.trees[t] || {}); put(t, d); if (Object.keys(was).length) s.go(t, was, s.trees[t]); }; return s; }
+async function kin() { const r = FAM.link({A: tree(), B: {['people/' + id('z')]: p('Ada')}, ta: T1, tb: T2, a: id('a'), b: id('z'), level: 1, groups: [], uid}), x = await two({[T1]: r.A, [T2]: r.B}, r.groups); live(x.a); live(x.b); return x; }
+const names = (s, t) => Object.values(s.trees[t]).map(v => v.first).filter(Boolean).sort().join(' ');
+test('Familie: neues Kind kommt überall einmal an, auch bei gleichzeitigen Änderungen', async () => {
+  const {a, b, f, run} = await kin(); assert.deepEqual(D.pairs(b.g), D.pairs(a.g)); assert.equal(names(b, T2), 'Ada Cem');
+  a.edit(T1, d => { d['people/' + id('d')] = p('Dana', {parents: [id('a')]}); }); b.edit(T2, d => { d['people/' + id('e')] = p('Emil', {parents: [id('z')]}); });
+  f.before = () => run(b); for (let i = 0; i < 3; i++) { await run(a); await run(b); } for (const s of [a, b]) { assert.equal(names(s, T1), 'Ada Bo Cem Dana Emil'); assert.equal(names(s, T2), 'Ada Cem Dana Emil'); }
+  assert.deepEqual(a.trees, b.trees); assert.deepEqual(D.pairs(a.g), D.pairs(b.g)); const n = f.saves; await run(a); await run(b); assert.equal(f.saves, n);
+  a.edit(T1, d => { delete d['people/' + id('d')]; }); await run(a); await run(b); assert.equal(names(b, T2), 'Ada Cem Emil'); assert.equal(names(a, T2), 'Ada Cem Emil'); });
+test('Familie: erst lösen, dann löschen wirkt bei anderen nicht über die alte Verknüpfung', async () => {
+  const {a, b, run} = await kin(); a.g = K.cut(K.cut(a.g, {t: T2, p: id('z')}), {t: T2, p: id('c')}); a.edit(T1, d => { delete d['people/' + id('c')]; }); await run(a); await run(b); await run(a);
+  for (const s of [a, b]) { assert.equal(names(s, T1), 'Ada Bo'); assert.equal(names(s, T2), 'Ada Cem'); } assert.deepEqual(D.pairs(b.g), []); });

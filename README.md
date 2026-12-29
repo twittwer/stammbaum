@@ -7,7 +7,7 @@ Stammbäume im Browser zeichnen. Personen anlegen, Eltern, Partner, Kinder und G
 - Zwei Personen anklicken und ihre Verwandtschaftsbezeichnung sehen, auch verschwägert
 - Mehrere Stammbäume im selben Browser, Wechsel über den Titel
 - Zwei Stammbäume zusammenführen, mit Vorschlägen für gleiche Personen, oder bei einer Person auftrennen
-- Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen
+- Dieselbe Person in mehreren Stammbäumen verknüpfen: Sprung per Klick, Angaben werden abgeglichen, auf Wunsch samt Partnern und Kindern oder allen Nachkommen
 - Eine geteilte und bearbeitete Datei wieder in den eigenen Stammbaum übernehmen, auch wenn beide Seiten weitergearbeitet haben
 - Gemeinsam bearbeiten über eine Datei in Google Drive oder Nextcloud, auch mehrere verknüpfte Stammbäume (optional, Einrichtung: [GOOGLE.md](GOOGLE.md), [NEXTCLOUD.md](NEXTCLOUD.md))
 - Darstellung von oben nach unten oder von links nach rechts
@@ -48,6 +48,7 @@ Vor jedem Commit `sh version.sh` ausführen: Es hängt an die Skripte in `index.
 - `kinship.js`: Verwandtschaftsbezeichnungen (Test: `node --test`)
 - `merge.js`: Zusammenführen und Abtrennen (reine Funktionen)
 - `links.js`: Verknüpfte Personen (reine Funktionen)
+- `family.js`: Partner und Kinder verknüpfter Personen in beiden Stammbäumen gleich halten (reine Funktionen)
 - `sync.js`: Bearbeitete Datei übernehmen (Drei-Wege-Abgleich mit dem zuletzt gemeinsamen Stand, reine Funktionen)
 - `nextcloud.js`: Zugriff auf Freigabelinks einer Nextcloud (WebDAV)
 - `drive.js`: Abgleich mit einer gemeinsamen Datei und Anbindung von Google Drive (oben reine Logik, unten Anmeldung und Schnittstelle), `config.js`: Zugangsdaten der Seite
