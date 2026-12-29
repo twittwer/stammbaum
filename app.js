@@ -205,9 +205,10 @@ function drawing(C, live) {
     const p = P(i), {x, y} = L.at[i], on = live && (i === sel || trail.includes(i) || !!kin?.includes(i));
     const F = (s, w) => `${w} ${s}px ${C.font}`, tx = -B / 2 + 60, tw = B - 70;
     const sur = [p.last, p.maiden && p.maiden !== p.last && 'geb. ' + p.maiden].filter(Boolean).join(' '), l = life(p);
-    const rows = [[[p.first, p.nick && `„${p.nick}“`].filter(Boolean).join(' ') || (sur ? '' : 'Ohne Namen'), 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
+    const call = [p.nick && `„${p.nick}“`, p.first].filter(Boolean).join(' ') || (sur ? '' : 'Ohne Namen'); // Spitzname vorn, damit er beim Kürzen stehen bleibt
+    const rows = [[call, 17, 700, C.ink], [sur, 15, 400, C.ink], [l, 14, 400, C.soft]].filter(r => r[0]), hh = rows.length * 20;
     const ini = ((p.first || p.nick || '')[0] || '') + ((p.last || '')[0] || '') || '?';
-    o.push(`<g transform="translate(${x} ${y})" ${live ? `class="p" data-id="${esc(i)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc([name(i), p.first && p.nick && `genannt ${p.nick}`, l].filter(Boolean).join(', '))}"` : ''}>
+    o.push(`<g transform="translate(${x} ${y})" ${live ? `class="p" data-id="${esc(i)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc([name(i), p.first && p.nick && `genannt ${p.nick}`, l].filter(Boolean).join(', '))}"` : ''}>${live ? `<title>${esc([call, sur].filter(Boolean).join(' '))}</title>` : ''}
 <rect class="c" x="${-B / 2}" width="${B}" height="${T}" rx="9" fill="${go.has(i) ? C.move : C.card}" stroke="${on ? C.red : go.has(i) ? C.ring : C.line}" stroke-width="${on ? 4 : go.has(i) ? 3 : 1.2}"/>
 <circle cx="${-B / 2 + 31}" cy="${T / 2}" r="20" fill="${hue(p)}"/><text x="${-B / 2 + 31}" y="${T / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${esc(ini.toUpperCase())}</text>`
       + rows.map((r, k) => `<text x="${tx}" y="${T / 2 - hh / 2 + 15 + k * 20}" font-size="${r[1]}" font-weight="${r[2]}" fill="${r[3]}" xml:space="preserve">${esc(clip(r[0], F(r[1], r[2]), tw))}</text>`).join('') + '</g>');
